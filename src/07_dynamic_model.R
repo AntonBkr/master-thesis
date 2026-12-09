@@ -1,9 +1,24 @@
-### ------------------------------------------------------------
-### 0. Setup laden & daten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 07_dynamic_model.R
+# Dynamisches Random-Forest-Modell
+# ------------------------------------------------------------------------------
+# Ziel:    RF-Modell mit räumlichen Prädiktoren + stündlichem Netzwerkmittel
+#          trainieren (LOSO-CV, mtry = 3), validieren und stündliche Karten
+#          vorhersagen
+# Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03)
+# Output:  rf_dynamic_model.rds, dynamic_Ta_200_*.csv/.png,
+#          stündliche Karten Ta_200_dynamic_*.tif/.png
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden, Pfad festlegen und CSV einladen
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
-# pth festlegen
+# Pfad der final CSV festlegen
 final_hourly_path <- file.path(
   rootDir,
   "climodR",
@@ -12,14 +27,13 @@ final_hourly_path <- file.path(
   "final_hourly_clean.csv"
 )
 
-# finale hourly.csv datei einlesne
+# Finale "hourly" CSV-Datei einlesen
 final_hourly_clean <- readr::read_csv(final_hourly_path, show_col_types = FALSE)
 
 
-
-### ------------------------------------------------------------
-### 1. pre processing
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. Preprocessing und Berechnung von hourly_network_mean_Ta_200 
+# ------------------------------------------------------------------------------
 
 # predictoren festlegen
 predictor_names <- c(
@@ -28,7 +42,7 @@ predictor_names <- c(
 )
 
 
-# hourly network (!) mean TA_200 berechnen als dynamische Variable!
+# stündliches Netzwerktemperaturmittel berechnen als dynamische Variable
 hourly_context <- final_hourly_clean %>%
   dplyr::group_by(datetime) %>%
   dplyr::summarise(
@@ -37,14 +51,14 @@ hourly_context <- final_hourly_clean %>%
     .groups = "drop"
   )
 
+
 # check
 dim(hourly_context) # 2898 Zeilen, 3 Spalten
 
 
-
-### ------------------------------------------------------------
-### 2. Modell Datensatz zusammenbauen 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 2. Modelldatensatz zusammenbauen 
+# ------------------------------------------------------------------------------
 
 # hourly_context (y) zurück an final_hourly_clean (x) joinen + pred spalten
 model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = "datetime" ) %>%
@@ -55,7 +69,6 @@ model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = 
       dplyr::all_of(predictor_names),
       hourly_network_mean_Ta_200) %>%
     tidyr::drop_na()
-
 
 
 dim(model_data_dynamic) # 62114 14
@@ -69,16 +82,15 @@ predictor_names_dynamic <- c(
 )
 
 
-
-### ------------------------------------------------------------
-### 3. räumliche cv-folds (evtl mit punkt 2 zusammen in eine überschrift!) > analog zu script 6
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 3. Training/Test-Split und räumliche CV-Folds (wie in 06)
+# ------------------------------------------------------------------------------
 
 # Training/Test-Split 
 set.seed(707)
 
 
-# teil-bestimmungen
+# 80/20 split in Trainings- und Testdaten! (Teilt die Stunden!)
 partition_indexes <- caret::createDataPartition(
   model_data_dynamic$plot,
   times = 1,
@@ -87,7 +99,7 @@ partition_indexes <- caret::createDataPartition(
 )
 
 
-# training und testing data split
+# Daten trennen nach den Partition-Indexes
 trainingDat <- model_data_dynamic[partition_indexes, ]
 testingDat  <- model_data_dynamic[-partition_indexes, ]
 cat("for training:", nrow(trainingDat), "& for testing:", nrow(testingDat))
@@ -96,10 +108,11 @@ cat("for training:", nrow(trainingDat), "& for testing:", nrow(testingDat))
 # Räumliche CV-Folds: Leave-One-Station-Out
 n_stations <- dplyr::n_distinct(trainingDat$plot) # = 22
 
-
-# funktion CreateSpacetimeFolds() teilt die Daten in 22 Gruppen (eine pro Station)
-  # -> zeilen werden so nicht einfach wild gemischt (sonst training und test zeilen von selber station!)
+# CreateSpacetimeFolds() teilt die Daten in 22 Gruppen (eine pro Station)
+  # -> zeilen werden so nicht einfach wild gemischt 
   # -> baut also die 22 fairen testgruppen
+
+# CreateSpacetimeFolds()
 fold <- CAST::CreateSpacetimeFolds(
   trainingDat,
   spacevar = "plot",
@@ -107,42 +120,45 @@ fold <- CAST::CreateSpacetimeFolds(
 )
 
 
-
-### -------------------------------------------------
-### 04. Random-Forest-Modell trainieren (dynamic)
-### -------------------------------------------------
+# ------------------------------------------------------------------------------
+# 4. Random-Forest-Modell trainieren (dynamic)
+# ------------------------------------------------------------------------------
 
 # keine normale "zufalls cross-validation" 
-# -> verhindert, dass Zeilen derselben Station in Training UND Testing landen (sonst overfitting gefahr!)
+# -> verhindert, dass Zeilen derselben Station in Training UND Testing landen 
 ctrl <- caret::trainControl( 
   method = "cv",
-  index = fold$index,  # sagt dem modelltraining, dass genau diese (22) Gruppen benutzt werden sollen statt zufälliger aufteilung!
+  index = fold$index,  
   savePredictions = "final"
 )
 
-# eigentliche training/modellieren
+
+# Training/Modellierung
 rf_model_dynamic <- caret::train(
   x = trainingDat[, predictor_names_dynamic], # Predictors = static + dynamic predictors
   y = trainingDat$Ta_200, # zielvariable = Ta_200
   method = "rf",
-  tuneGrid = expand.grid(mtry = 3), # mtry = wie viele der 10 Predictoren pro Split zufällig zur Auswsahl stehen > nochmal nachgucken was das ist!
+  tuneGrid = expand.grid(mtry = 3), # mtry = wie viele der 10 Predictoren pro Split zufällig zur Auswsahl stehen
   trControl = ctrl, # nutzt oben definierten folds
   metric = "RMSE",
   importance = TRUE
 )
 
+# Ergebnisse des Modells
 print(rf_model_dynamic)
 # RMSE      Rsquared   MAE     
 # 2.191044  0.9298709  1.622806
 
 
+# dynamische Modell abspeichern
 saveRDS(rf_model_dynamic, file.path(envrmt$path_models, "rf_dynamic_model.rds"))
 
-### ------------------------------------------------------------
-### 05. Testdaten vorhersagen + RMSE pro Station
-### ------------------------------------------------------------
 
-# vorhersage auf Test Data (die 20%, die nie im Training waren)
+# ------------------------------------------------------------------------------
+# 5. Testdaten vorhersagen + RMSE pro Station
+# ------------------------------------------------------------------------------
+
+# vorhersage auf Test Daten (die 20%, die nie im Training waren)
 testingDat$pred_Ta_200 <- predict(
   rf_model_dynamic,
   newdata = testingDat[, predictor_names_dynamic]
@@ -165,12 +181,12 @@ station_validation_dynamic <- testingDat %>%
 
 print(station_validation_dynamic)
 
-# GrossseelheimerStr = Sensorausfall ab Juli (n = 376 statt um die 500)
+# GrossseelheimerStr = Sensorausfall ab 20.07. (n = 376 statt ~578)
 
 
-### ----------------------------------------------
-### 06. Plot: RMSE pro Station (dynamic-Modell)
-### ----------------------------------------------
+# ------------------------------------------------------------------------------
+# 6. Plot: RMSE pro Station (dynamic-Modell)
+# ------------------------------------------------------------------------------
 
 # Balkendiagramm bauen: eine Station pro Balken, sortiert nach RMSE
 station_rmse_dynamic_plot <- ggplot2::ggplot(
@@ -190,7 +206,7 @@ station_rmse_dynamic_plot <- ggplot2::ggplot(
   ) +
   ggplot2::theme_minimal()
 
-print(station_rmse_dynamic_plot) # GrossseelheimerStr höchster RMSE --> wegen Sensorausfall schon Ende Juli (!!!!) > Testdaten dadurch nicht übers Zeitraum verteilt!
+print(station_rmse_dynamic_plot) # LiebigStr höchster RMSE 
 
 
 # abspeichern
@@ -208,10 +224,9 @@ ggplot2::ggsave(
 )
 
 
-
-### -----------------------------
-### 07. Variable Importance
-### -----------------------------
+# ------------------------------------------------------------------------------
+# 7. Variable Importance
+# ------------------------------------------------------------------------------
 
 varimp_dynamic <- caret::varImp(rf_model_dynamic)
 
@@ -245,17 +260,10 @@ print(varimp_dynamic_plot)
 readr::write_csv(varimp_dynamic_df, file.path(envrmt$path_tables, "dynamic_Ta_200_variable_importance.csv"))
 ggplot2::ggsave(file.path(envrmt$path_figures, "dynamic_Ta_200_variable_importance.png"), varimp_dynamic_plot, width = 8, height = 6, dpi = 300)
 
-### WICHTIG:
-# die hohe Modellgüte (R²=0,93) kommt fast ausschließlich vom Netzwerk-Mittel 
-# das Modell sagt im Grunde "wie warm ist es gerade im Netzwerk-Durchschnitt"
-# und die räumlichen UHI-Unterschiede (Versiegelung, NDVI etc.) spielen für die reine Fehlerminimierung kaum noch eine Rolle
-# -> Muss in Diskussion: modell zu stark zeitgetrieben
 
-
-
-### ------------------------------------------------------------
-### 8. Observed vs. Predicted Plot (dynamic-Modell)
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 8. Observed vs. Predicted Plot (dynamic-Modell)
+# ------------------------------------------------------------------------------
 
 obs_pred_dynamic_plot <- ggplot2::ggplot(
   testingDat,
@@ -281,10 +289,9 @@ ggplot2::ggsave(
 )
 
 
-
-### ------------------------------------------------------------
-### 09. Funktion zum kreieren stündlicher maps
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 9. Funktion zum kreieren stündlicher Karten
+# ------------------------------------------------------------------------------
 
 pred_stack <- terra::rast(
   file.path(envrmt$path_predictors_stack, "predictor_stack_10m.tif")
@@ -293,7 +300,7 @@ map_predictors_static <- pred_stack[[predictor_names]]
 print(names(map_predictors_static))
 
 
-### wichtig! 
+# Funktion: Karte für eine Stunde erzeugen! 
 make_hourly_map <- function(current_datetime) {
   
   # 1. Netzwerk-Mittel für genau diese Stunde holen
@@ -312,8 +319,9 @@ make_hourly_map <- function(current_datetime) {
   # 4. Stack zusammenfuegen
   hour_stack <- c(map_predictors_static, network_mean_raster)
   
-  # 5. Dateinamen bauen - format() statt gsub(), sonst fehlt um Mitternacht die Uhrzeit (wie in Skript 09)
-  # -> windows dateinamen erlauben keine doppelpunkte und am besten auch keine leerzeichen (!)
+  # 5. Dateinamen bauen - format() statt gsub(), sonst fehlt um Mitternacht 
+  # die Uhrzeit (wie in Skript 09)
+  # -> windows dateinamen erlauben keine doppelpunkte & auch keine leerzeichen
   datetime_string <- format(current_datetime, "%Y-%m-%d_%H-%M-%S")
   
   out_path_tif <- file.path(
@@ -325,10 +333,10 @@ make_hourly_map <- function(current_datetime) {
   pred_hour <- terra::predict(  # gleiche wie in script 6
     hour_stack,
     rf_model_dynamic,
-    fun = function(model, data) { # gewünschte data frame struktur für predict() !
+    fun = function(model, data) { # gewünschte data frame struktur für predict()
       predict(model, newdata = as.data.frame(data))
     },
-    filename = out_path_tif,   # schreibt das Ergebnis direkt als geoTiff
+    filename = out_path_tif,   # schreibt das Ergebnis direkt als geotiff
     overwrite = TRUE      
   )
   
@@ -348,13 +356,15 @@ make_hourly_map <- function(current_datetime) {
 }
 
 
-### ------------------------------------------------------------
-### 10. heißeste, kälteste und medianste stunde filtern und plotten > kann evtl gelöscht werden? 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 10. heißeste, kälteste und medianste stunde filtern und plotten
+# ------------------------------------------------------------------------------
 
-  # muss aus network mean Ta200 abgeleitet werden, weil "model_data_dynamic" hat eine Zeile pro Station UND stunde
-  # -> also für EINE STUNDE gibt es 22 VERSCHIEDENE Ta200 werte > Welchen würde man davon nehmen? 
-  # -> hourly_context hingegen hat eine zeile pro stunde (Netwerk mittel über alle stationen)
+# Kälteste/wärmste/mittlere Stunde über das Netzwerkmittel bestimmen:
+# -> model_data_dynamic hat 22 Werte pro Stunde (einer pro Station),
+#    unklar, welchen man nehmen soll
+# -> hourly_context hat genau einen Wert pro Stunde (Mittel aller Stationen)
+
 
 hourly_context_sortet <- hourly_context %>%
   dplyr::arrange(hourly_network_mean_Ta_200)
@@ -380,27 +390,26 @@ example_hours <- c(cool_hour, warm_hour, median_hour)
 example_hours
 
 
-# die ausgewählten stunden per lapply an die funktion "make_hourly_map" übergeben!
+# ausgewählten stunden per lapply an die funktion "make_hourly_map" übergeben!
 test_maps <- lapply(example_hours, make_hourly_map)
 
 
-# plotten
+# Plotten
 terra::plot(test_maps[[1]], main = paste("Kälteste Stunde:", cool_hour))
 terra::plot(test_maps[[2]], main = paste("Mittlere Stunde:", median_hour))
 terra::plot(test_maps[[3]], main = paste("Wärmste Stunde:", warm_hour))
 
 
-
-### ------------------------------------------------------------------------------------
-### 11. stündl. karten modellieren & abspeichern über gesamten Untersuchungszeitraum
-### ------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 11. stündl. karten modellieren über gesamten Untersuchungszeitraum
+# ------------------------------------------------------------------------------
 
 # alle stunden als vektor ausgeben
 unique_hours <- unique(hourly_context$datetime) 
 
 
 # länge abspeichern (wie viele stunden gibt es im Untersuchungszeitraum)
-n_hours <- length(unique_hours) # = 2898 hours! 
+n_hours <- length(unique_hours) # = 2898 hours/Stunden! 
 
 
 # loop 
