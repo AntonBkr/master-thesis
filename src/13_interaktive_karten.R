@@ -1,6 +1,21 @@
-### ------------------------------------------------------------
-### 0. Setup laden & die 5 erstellten Karten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 13_interaktive_karten.R
+# Klimaindex-Karten mit Satellitenbild (statisch und interaktiv)
+# ------------------------------------------------------------------------------
+# Ziel:    die 5 Klimaindex-Karten des getunten Modells mit Satellitenbild
+#          darstellen: als PNG und als interaktive Leaflet-Karte mit
+#          Stationspunkten
+# Input:   5 Karten *_karte_tuned.tif (aus 10),
+#          station_coordinates_climodR.csv (aus 04)
+# Output:  5 Karten *_hintergrund.png,
+#          klimakarten_interaktiv_stationpoints.html
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden & die 5 erstellten Karten einladen
+# ------------------------------------------------------------------------------
 source("src/00_setup_master.R")
 
 ## alle 5 karten mit ihren "eigenschaften" direkt einladen
@@ -41,18 +56,23 @@ karten_liste <- list(
   )
 )
 
-### ===============================
-### statische Karten
-### ===============================
 
-### 1. hintergrund holen
+# ------------------------------------------------------------------------------
+# 1. Statische Karten mit Satellitenbild
+# ------------------------------------------------------------------------------
+
+## 1.1 Hintergrund laden (Esri World Imagery)-----------------------------------
+
+# Satellitenbild für den Kartenausschnitt herunterladen
 osm_hintergrund <- maptiles::get_tiles(
   x = karten_liste[[1]]$raster,
   provider = "Esri.WorldImagery",
   zoom = 15
 )
 
-### 2. plot function
+## 1.2 Plot-Funktion------------------------------------------------------------
+
+# Satellitenbild + Klimakarte + Maßstab + Nordpfeil, speichert als PNG
 plot_hintergrundkarte <- function(karte_info, hintergrund) {
   p <- ggplot2::ggplot() +
     tidyterra::geom_spatraster_rgb(data = hintergrund) +
@@ -75,15 +95,16 @@ plot_hintergrundkarte <- function(karte_info, hintergrund) {
   p
 }
 
-### 3. funktion für alle 5 karten aufrufen über lapply!
+## 1.3 Funktion für alle 5 Karten aufrufen--------------------------------------
+
+# lapply() erstellt und speichert alle 5 Karten
 plots <- lapply(karten_liste, plot_hintergrundkarte, hintergrund = osm_hintergrund)
 plots[[1]]
 
 
-
-### ===================
-### interaktive Karte
-### ===================
+# ------------------------------------------------------------------------------
+# 2. Interaktive Karte (Leaflet)
+# ------------------------------------------------------------------------------
 
 # > jeder Pixelwert wird linear in eine Deckkraft umgerechnet:
   # kleinster Wert der Karte → Deckkraft 0 → komplett durchsichtig
@@ -93,7 +114,9 @@ plots[[1]]
 # > gibt keine Parameter dafür in leaflet -> Transparenz selbst in Farbcodes einbauen, die sowieso schon pro pixel berechnet werden 
 
 
-### Hilfsfunktion: normale Farbskala -> Farbskala mit wertabhängiger Transparenz  (niedrige Werte werden durchsichtig, hohe Werte bleiben kräftig eingefärbt)
+## 2.1 Hilfsfunktion: Farbskala mit wertabhängiger Transparenz------------------
+
+# niedrige Werte werden durchsichtig, hohe Werte bleiben kräftig eingefärbt
 make_alpha_pal <- function(farb_pal, values, alpha_range = c(0, 255)) {
   
   rng <- range(values, na.rm = TRUE) # einfach value range (wichtig für alpha_range umrechnung)
@@ -114,7 +137,9 @@ make_alpha_pal <- function(farb_pal, values, alpha_range = c(0, 255)) {
 }
 
 
-# leaflet grundkarte: Satellitenbild als Untergrund + Beschriftungen obendrauf
+## 2.2 Grundkarte und Layer für die 5 Karten bauen------------------------------
+
+# Leaflet-Grundkarte: Satellitenbild als Untergrund + Beschriftungen obendrauf
 karte_interaktiv_v2 <- leaflet() |>
   addProviderTiles(providers$Esri.WorldImagery) |>
   addProviderTiles(providers$CartoDB.PositronOnlyLabels)
@@ -139,15 +164,13 @@ for (k in karten_liste) {
 }
 
 
-### ------------------------------------------------------------
-### Stationspunkte auf die interaktive Karte legen
-### ------------------------------------------------------------
+## 2.3 Stationspunkte hinzufügen------------------------------------------------
 
-# Koordinaten laden (gleiche Datei wie bei den statischen Karten)
+# Koordinaten laden (aus 04)
 stationen <- read.csv(file.path(envrmt$path_processed_stations, "station_coordinates_climodR.csv"))
 
 
-# WICHTIG: kurz selbst checken, wie die Namens-Spalte heißt (vermutlich "plot")
+# kurz checken
 head(stationen)
 
 
@@ -177,7 +200,9 @@ karte_interaktiv_v2 <- karte_interaktiv_v2 |>
   )
 
 
-# namen aller 5 kartentitel
+## 2.4 Layer-Auswahl und Abspeichern (HTML)-------------------------------------
+
+# Namen aller 5 Kartentitel
 alle_titel <- sapply(karten_liste, function(k) k$titel)
 
 
@@ -190,7 +215,7 @@ karte_interaktiv_v2 <- karte_interaktiv_v2 |>
 # abspeichern
 htmlwidgets::saveWidget(
   karte_interaktiv_v2,
-  file.path(envrmt$path_maps, "klimakarten_interaktiv_stationpoints.html"),   # anderer Dateiname weil andere Version!!
+  file.path(envrmt$path_maps, "klimakarten_interaktiv_stationpoints.html"),  
   selfcontained = TRUE
 )
 
