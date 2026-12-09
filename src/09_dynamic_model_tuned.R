@@ -139,9 +139,12 @@ rf_model_dynamic_tuned <- rf_model_dynamic_tuned_v2 # umbennen für richtigkeit
 saveRDS(rf_model_dynamic_tuned, file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
 
 
-# RMSE = Root Mean Square Error (= "wie groß ist die durchschnittliche Abweichung zwischen Vorhersage und echtem Wert")
+## Tuning-Ergebnisse abspeichern für anhang-tabelle (alle mtry-Werte, LOSO-CV) als Tabelle speichern -> Anhang
+readr::write_csv(rf_model_dynamic_tuned$results,
+                 file.path(envrmt$path_tables, "dynamic_Ta_200_mtry_tuning.csv"))
 
-#  mtry  RMSE      Rsquared   MAE      
+
+#mtry RMSE      Rsquared   MAE      
 #3    2.174806  0.9312235  1.6117917
 #4    1.634518  0.9553395  1.2302995
 #5    1.384944  0.9650276  1.0488606
@@ -165,6 +168,14 @@ testingDat$pred_Ta_200 <- predict(
 
 # residuen berechnen (für RMSE/MAE berechnung benötigt)
 testingDat$residual <- testingDat$Ta_200 - testingDat$pred_Ta_200
+
+
+# Gesamt Gütemaße auf den 20-%-Testdaten berechnen! (1,10 °C)
+caret::postResample(pred = testingDat$pred_Ta_200, obs = testingDat$Ta_200)
+
+
+# Testdaten mit Vorhersagen abspeichern (für Druckabbildung in Skript 14, analog zu Skript 06)
+readr::write_csv(testingDat, file.path(envrmt$path_tables, "dynamic_Ta_200_test_predictions_tuned.csv"))
 
 
 # RMSE/MAE pro Station berechnen
@@ -233,7 +244,7 @@ ggplot2::ggsave(
 ### ----------------------------------------------------------------------
 
 # falls das Modell nicht gerade im Speicher ist: gespeichertes Modell laden (statt neu trainieren!)
-# rf_model_dynamic_tuned <- readRDS(file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
+rf_model_dynamic_tuned <- readRDS(file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
 
 # Sicherheitscheck: trainingDat muss exakt der Datensatz sein, mit dem das Modell trainiert wurde
 stopifnot(isTRUE(all.equal(trainingDat$Ta_200, rf_model_dynamic_tuned$trainingData$.outcome)))

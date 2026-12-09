@@ -2,7 +2,7 @@
 ### ---   0. MASTERARBEIT ENVIRONMENT SETUP-SCRIPT    --- ###
 ### ----------------------------------------------------- ###
 
-### -> Dieses Skript wird am Anfang jedes anderen Skripts geladen  [source("src/00_setup.R")]
+### -> Dieses Set-Up-Script wird am Anfang jedes anderen Skripts geladen [source("src/00_setup.R")]
 
 
 # ---------------------------------------------------------
@@ -117,8 +117,6 @@ projectDirList <- c(
   "src/functions/"
 )
 
-
-
 # ---------------------------------------------------------
 # 5. Projektumgebung erstellen und Packages laden
 # ---------------------------------------------------------
@@ -131,7 +129,6 @@ envrmt <- envimaR::createEnvi(
 )
 
 
-
 # ---------------------------------------------------------
 # 6. terra-Temp-Ordner setzen
 # ---------------------------------------------------------
@@ -139,13 +136,9 @@ envrmt <- envimaR::createEnvi(
 terra::terraOptions(tempdir = envrmt$path_tmp)
 
 
-
 # ---------------------------------------------------------
 # 7. Kontrollausgabe
 # ---------------------------------------------------------
 
 message("Setup erfolgreich geladen.")
-message("Projektordner: ", rootDir)  # passt alles sehr gut!
-
-
-
+message("Projektordner: ", rootDir)  # passt alles !

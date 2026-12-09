@@ -1,6 +1,6 @@
-### ------------------------------------------------------------
-### 0. Setup, Pakete & die 5 Karten einladen
-### ------------------------------------------------------------
+### ----------------------------------------------------------------------
+### 0. Setup, Pakete & die 5 Karten einladen > viel mit KI hilfe geplottet
+### ----------------------------------------------------------------------
 source("src/00_setup_master.R")
 
 karten_liste <- list(
@@ -127,7 +127,7 @@ deko_ebenen <- function(base) {
                      bar_cols = c("grey20", "white"),
                      pad_x = unit(0.25, "cm"), pad_y = unit(0.25, "cm")),
     annotation_north_arrow(location = "tr",
-                           style = north_arrow_minimal(text_size = base),
+                           style = north_arrow_orienteering(text_size = base),
                            height = unit(1, "cm"), width = unit(0.7, "cm"))
   )
 }
@@ -146,7 +146,7 @@ plot_gebiet <- function(bg, base = 9, maxcell = 5e5,
     stationen_skala +
     ## Stationsnummern (nur hier), Namen siehe stationen_nummern.csv
     ggrepel::geom_text_repel(data = stationen_xy, aes(x = x, y = y, label = nr),
-                             size = (base - 1) / .pt, fontface = "bold",
+                             size = (base - 2) / .pt, fontface = "bold",
                              colour = "black", bg.colour = "white", bg.r = 0.2,
                              box.padding = 0.15, point.padding = 0.1,
                              min.segment.length = 0.3, segment.colour = "white",
@@ -154,7 +154,7 @@ plot_gebiet <- function(bg, base = 9, maxcell = 5e5,
     coord_sf(expand = FALSE) +
     labs(title = titel) +
     theme_karte(base) +
-    deko_ebenen(base)
+    deko_ebenen(base - 1)
 }
 
 ## b) Klimaindikator
@@ -169,7 +169,12 @@ plot_karte <- function(k, bg, base = 9, deko = TRUE, titel = k$titel,
     r <- as.factor(round(r))
     skala <- scale_fill_brewer(palette = "YlOrRd", name = k$legende,
                                na.value = NA, na.translate = FALSE,
-                               guide = guide_legend(nrow = 1))
+                               guide = guide_legend(nrow = 1,
+                                                    theme = theme(legend.text.position = "bottom",
+                                                                  legend.text = element_text(hjust = 0.5),
+                                                                  legend.key.width = unit(1, "cm"),
+                                                                  legend.key.height = unit(2.2, "mm"),
+                                                                  legend.key.spacing.x = unit(0, "pt"))))
   } else {
     skala <- scale_fill_fermenter(palette = "YlOrRd", direction = 1,
                                   n.breaks = 6, name = k$legende,
@@ -202,17 +207,19 @@ plot_karte <- function(k, bg, base = 9, deko = TRUE, titel = k$titel,
 reihenfolge <- c(1, 3, 2, 4, 5)   # Tropennächte direkt vor dem Index & oben: Tag | unten: Nacht + Index
 
 baue_abbildung <- function(maxcell) {
-  pa <- plot_gebiet(bg_farb, base = 7, maxcell = maxcell,
+  pa <- plot_gebiet(bg_farb, base = 9, maxcell = maxcell,
                     titel = "a) Untersuchungsgebiet")
   pk <- lapply(seq_along(reihenfolge), function(i) {
     k <- karten_liste[[reihenfolge[i]]]
-    plot_karte(k, bg = bg_hell, base = 7, deko = FALSE,
+    plot_karte(k, bg = bg_hell, base = 9, deko = FALSE,
                titel = paste0(letters[i + 1], ") ", k$kurz), maxcell = maxcell)
   })
   wrap_plots(c(list(pa), pk), ncol = 3) +
     plot_annotation(caption = quelle,
-                    theme = theme(plot.caption    = element_text(size = 5.5, colour = "grey30"),
-                                  plot.background = element_rect(fill = "white", colour = NA)))
+                    theme = theme(plot.caption    = element_text(size = 7, colour = "grey30"),
+                                  plot.background = element_rect(fill = "white", colour = NA))) &
+    theme(legend.text      = element_text(size = 8),     # Legendenzahlen 8 pt
+          legend.key.width = unit(0.8, "cm"))            # Farbskalen 4 cm lang (5 x 0,8), damit die Zahlen nicht kleben
 }
 
 ## TEST (schnell, niedrige Auflösung)
@@ -250,36 +257,213 @@ aoa <- resample(aoa, ref, method = "near")      # exakt aufs Raster der Indexkar
 
 ## nur "außerhalb" behalten (0 -> 1, Rest NA = durchsichtig) und als Kategorie benennen
 aoa_aussen <- ifel(aoa == 0, 1, NA)
-levels(aoa_aussen) <- data.frame(id = 1, klasse = "außerhalb der AOA")
+levels(aoa_aussen) <- data.frame(id = 1, klasse = "außerhalb\nder AoA")
 
-plot_aoa <- function(base = 9, maxcell = 5e5) {
+
+## Schrift im PDF: Legende 8,5 pt, Maßstab/Nordpfeil 8 pt, Hintergrund-Zeile 7 pt; Legende rechts statt unten
+plot_aoa <- function(base = 10, maxcell = 5e5) {
   ggplot() +
     geom_spatraster_rgb(data = bg_hell, maxcell = maxcell) +
     geom_spatraster(data = aoa_aussen, maxcell = maxcell, alpha = 0.75) +
-    scale_fill_manual(values = c("außerhalb der AOA" = "#b2182b"),
+    scale_fill_manual(values = c("außerhalb\nder AoA" = "#b2182b"),
                       na.value = NA, na.translate = FALSE, name = NULL) +
     stationen_ebene(groesse = 1.4, legende = TRUE) +
     stationen_skala +
     guides(fill = guide_legend(override.aes = list(shape = NA))) +  # kein Punkt im roten Legendenfeld
     coord_sf(expand = FALSE) +
     theme_karte(base) +
-    theme(legend.box = "horizontal") +
-    deko_ebenen(base)
+    theme(legend.position = "right",
+          legend.box      = "vertical") +
+    deko_ebenen(base - 2)                                            # Maßstab + Nordpfeil 8 pt
 }
 
-## Test (schnell)
-p_aoa_test <- plot_aoa(base = 8)
-ggsave(file.path(envrmt$path_aoa, "test_aoa_karte.pdf"), p_aoa_test,
-       width = 9, height = 15, units = "cm", device = cairo_pdf)
 
-## final (volle Auflösung)
-p_aoa <- plot_aoa(base = 8, maxcell = 1e8) + labs(caption = quelle)
-ggsave(file.path(envrmt$path_aoa, "abb_aoa_karte.pdf"), p_aoa,
-       width = 9, height = 15, units = "cm", device = cairo_pdf)
-ggsave(file.path(envrmt$path_aoa, "abb_aoa_karte.png"), p_aoa,
-       width = 9, height = 15, units = "cm", dpi = 600)
+## Test (schnell, Karte grob – Schrift und Größe aber schon wie final)
+p_aoa_test <- plot_aoa(base = 10) + labs(caption = quelle)
+ggsave(file.path(envrmt$path_aoa, "test_aoa_karte_v2.png"), p_aoa_test,
+       width = 10.5, height = 14, units = "cm", dpi = 300)
+
+
+## final (volle Auflösung) – erst nach dem Test-OK laufen lassen
+p_aoa <- plot_aoa(base = 10, maxcell = 1e8) + labs(caption = quelle)
+ggsave(file.path(envrmt$path_aoa, "abb_aoa_karte_v2.png"), p_aoa,
+       width = 10.5, height = 14, units = "cm", dpi = 300)
   
-  
+
+
+### ============================================================
+### 8b. DIFFERENZKARTE XGBoost - RF (02.07.2025, 14 Uhr), gleicher Stil wie die AoA-Karte
+###     braucht aus diesem Skript: ref, bg_hell, stationen_ebene, stationen_skala, theme_karte, deko_ebenen, quelle
+###     Raster stammt aus Skript 12 (differenz_karte = xgb_karte - rf_karte)
+###     Code dieses Blocks von Claude (Anthropic) geschrieben
+### ============================================================
+
+differenz <- rast(file.path(envrmt$path_maps, "differenz_karte_rf_xgb.tif"))
+compareGeom(differenz, ref)   # TRUE = gleiches Raster wie die Indexkarten
+
+
+## Legende rechts (Farbskala senkrecht), Schrift im PDF 7–9 pt
+plot_differenz <- function(base = 10, maxcell = 5e5) {
+  ggplot() +
+    geom_spatraster_rgb(data = bg_hell, maxcell = maxcell) +
+    geom_spatraster(data = differenz, maxcell = maxcell, alpha = 0.85) +
+    ## zweiseitige Skala: 0 in der Mitte (weiß), blau = XGBoost kühler, rot = XGBoost wärmer
+    scale_fill_fermenter(palette = "RdBu", direction = -1,
+                         breaks = c(-2.5, -1.5, -0.5, 0.5, 1.5, 2.5),
+                         limits = c(-3.5, 3.5),                                            # symmetrisch um 0
+                         labels = function(x) format(x, decimal.mark = ",", trim = TRUE),  # Dezimalkomma
+                         name = "Differenz\nXGBoost −\nRandom Forest\n(°C)",
+                         na.value = NA,
+                         guide = guide_coloursteps(show.limits = TRUE,
+                                                   theme = theme(legend.key.height = unit(4.5, "cm"),
+                                                                 legend.key.width  = unit(0.35, "cm")))) +
+    stationen_ebene(groesse = 1.4, legende = TRUE) +
+    stationen_skala +
+    coord_sf(expand = FALSE) +
+    theme_karte(base) +
+    theme(legend.position = "right",
+          legend.box      = "vertical") +
+    deko_ebenen(base - 2)                                            # Maßstab + Nordpfeil 8 pt
+}
+
+## Test (schnell, Karte grob – Schrift und Größe wie final)
+p_diff_test <- plot_differenz(base = 10) + labs(caption = quelle)
+ggsave(file.path(envrmt$path_maps, "test_differenz_karte_v2.png"), p_diff_test,
+       width = 10.5, height = 14, units = "cm", dpi = 300)
+
+
+## Final (volle Auflösung) – erst nach dem Test-OK laufen lassen
+p_diff <- plot_differenz(base = 10, maxcell = 1e8) + labs(caption = quelle)
+ggsave(file.path(envrmt$path_maps, "abb_differenz_karte_v2.png"), p_diff,
+       width = 10.5, height = 14, units = "cm", dpi = 300)
+
+
+
+### ============================================================
+### 8c. DIAGRAMME KAPITEL 3.1 in Druckgröße (eine Schriftgröße für alle)
+###     Abb. Modellgüte:           a) RMSE pro Station (LOSO-CV)   b) beobachtet vs. vorhergesagt (Testdaten 80/20)
+###     Abb. Variablenwichtigkeit: a) dynamisches Modell (mtry = 6) b) statisches Modell (untereinander)
+###     Daten: CSVs aus Skript 06 und 09 (output/tables); Code dieses Blocks von Claude (Anthropic) geschrieben
+### ============================================================
+
+komma <- function(x) format(x, decimal.mark = ",", trim = TRUE)   # Dezimalkomma auf den Achsen
+
+theme_diagramm <- function(base = 8) {
+  theme_minimal(base_size = base) +
+    theme(plot.title       = element_text(face = "bold", size = base + 0.5),
+          panel.grid.minor = element_blank(),
+          plot.margin      = ggplot2::margin(2, 3, 2, 2, "mm"),
+          plot.background  = element_rect(fill = "white", colour = NA))
+}
+
+
+## Stationsnamen wie in Tabelle 1 (Position = Nummer), Zuordnung zu den Kürzeln über stationen_nummern.csv
+stationsnamen <- c("Wehrdaer Straße", "Geschwister-Scholl-Schule", "Vorplatz Hauptbahnhof", "Spiegelslustturm",
+                   "Drehbrücke", "Firmaneiplatz", "Wilhelm-Roser-Straße", "Alter Botanischer Garten",
+                   "Erwin-Piscator-Haus", "Schlossparkbühne", "Heumarkt", "Elisabeth-Blochmann-Platz",
+                   "Universitätsstraße", "Liebigstraße", "Auf der Weide", "Friedrichsplatz",
+                   "Georg-Gaßmann-Stadion", "Großseelheimer Straße", "Richtsberg Gesamtschule",
+                   "Interkulturelle Gärten", "Am Köppel", "Marburger Straße")
+nummern <- read.csv(file.path(envrmt$path_tables, "stationen_nummern.csv"))
+nummern$name <- paste0(stationsnamen[nummern$nr], " (", nummern$nr, ")")
+
+
+## Prädiktornamen: deutsch + Kürzel wie in Tabelle 2
+praed_namen <- c(hourly_network_mean_Ta_200 = "Netzwerkmittel",
+                 elevation    = "Höhe (elevation)",
+                 slope        = "Hangneigung (slope)",
+                 aspect_sin   = "Hangausrichtung (aspect_sin)",
+                 aspect_cos   = "Hangausrichtung (aspect_cos)",
+                 beb_50       = "Bebauungsdichte 50 m (beb_50)",
+                 beb_100      = "Bebauungsdichte 100 m (beb_100)",
+                 beb_250      = "Bebauungsdichte 250 m (beb_250)",
+                 ndvi         = "NDVI",
+                 versiegelung = "Versiegelung")
+
+
+## a) RMSE pro Station (LOSO-CV)
+loso <- merge(read.csv(file.path(envrmt$path_tables, "dynamic_Ta_200_station_validation_loso.csv")),
+              nummern, by = "plot")
+p_rmse <- ggplot(loso, aes(x = RMSE, y = reorder(name, RMSE))) +
+  geom_col(fill = "grey35", width = 0.7) +
+  scale_x_continuous(labels = komma, expand = expansion(mult = c(0, 0.05))) +
+  labs(title = "a) RMSE pro Station (LOSO-CV)", x = "RMSE [°C]", y = NULL) +
+  theme_diagramm() +
+  theme(panel.grid.major.y = element_blank())
+
+
+## b) beobachtet vs. vorhergesagt (20-%-Testdaten)
+test <- read.csv(file.path(envrmt$path_tables, "dynamic_Ta_200_test_predictions_tuned.csv"))
+grenzen <- range(c(test$Ta_200, test$pred_Ta_200))
+p_scatter <- ggplot(test, aes(x = Ta_200, y = pred_Ta_200)) +
+  geom_point(alpha = 0.15, size = 0.4, shape = 16) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed", colour = "red", linewidth = 0.5) +  # 1:1-Linie
+  coord_equal(xlim = grenzen, ylim = grenzen) +
+  scale_x_continuous(labels = komma) +
+  scale_y_continuous(labels = komma) +
+  labs(title = "b) Testdaten (80/20)",
+       x = "Beobachtete Lufttemperatur [°C]", y = "Vorhergesagte Lufttemperatur [°C]") +
+  theme_diagramm()
+
+
+## Variablenwichtigkeit (Balken + Wert am Balken, damit auch kleine Werte lesbar sind)
+plot_wichtigkeit <- function(datei, titel) {
+  d <- read.csv(file.path(envrmt$path_tables, datei))
+  d$name <- praed_namen[d$predictor]
+  ggplot(d, aes(x = Overall, y = reorder(name, Overall))) +
+    geom_col(fill = "grey35", width = 0.7) +
+    geom_text(aes(label = komma(round(Overall, 1))), hjust = -0.15, size = 6.5 / .pt) +
+    scale_x_continuous(limits = c(0, 100), breaks = seq(0, 100, 25),
+                       expand = expansion(mult = c(0, 0.1))) +
+    coord_cartesian(clip = "off") +                       # Wert "100" am längsten Balken nicht abschneiden
+    labs(title = titel, x = "Wichtigkeit (skaliert 0–100)", y = NULL) +
+    theme_diagramm() +
+    theme(panel.grid.major.y = element_blank())
+}
+
+p_vi_dyn  <- plot_wichtigkeit("dynamic_Ta_200_variable_importance_tuned.csv", "a) Dynamisches Modell (mtry = 6)")
+p_vi_stat <- plot_wichtigkeit("static_Ta_200_variable_importance.csv",        "b) Statisches Modell")
+
+
+abb_guete <- p_rmse + p_scatter + plot_layout(widths = c(1, 1.5))   # Streudiagramm breiter, damit es die Höhe füllt                                    # nebeneinander
+abb_wichtigkeit <- (p_vi_dyn / p_vi_stat) + plot_layout(axes = "collect")   # untereinander, x-Achse nur einmal
+
+
+## speichern (PNG für das Doc, PDF als Vektor-Version)
+ggsave(file.path(envrmt$path_figures, "abb_modellguete.png"), abb_guete,
+       width = 16, height = 9, units = "cm", dpi = 600)
+ggsave(file.path(envrmt$path_figures, "abb_modellguete.pdf"), abb_guete,
+       width = 16, height = 9, units = "cm", device = cairo_pdf)
+ggsave(file.path(envrmt$path_figures, "abb_variablenwichtigkeit.png"), abb_wichtigkeit,
+       width = 16, height = 11, units = "cm", dpi = 600)
+ggsave(file.path(envrmt$path_figures, "abb_variablenwichtigkeit.pdf"), abb_wichtigkeit,
+       width = 16, height = 11, units = "cm", device = cairo_pdf)
+
+
+
+### ============================================================
+### 8d. ANHANG: OOB-Fehler über die Anzahl der Bäume (getuntes dynamisches Modell)
+###     zeigt, dass 500 Bäume (Standardwert) ausreichen; kein Neutraining, nur das gespeicherte Modell aus Skript 09
+###     braucht aus Block 8c: komma(), theme_diagramm()
+###     Code dieses Blocks von Claude (Anthropic) geschrieben
+### ============================================================
+rf_tuned <- readRDS(file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
+oob <- data.frame(baeume = seq_along(rf_tuned$finalModel$mse),
+                  rmse   = sqrt(rf_tuned$finalModel$mse))     # OOB-Fehler je Baumanzahl, Wurzel -> RMSE in °C
+
+
+p_ntree <- ggplot(oob, aes(x = baeume, y = rmse)) +
+  geom_line(linewidth = 0.4) +
+  scale_y_continuous(labels = komma) +
+  labs(x = "Anzahl der Bäume", y = "OOB-RMSE [°C]") +
+  theme_diagramm()
+
+
+ggsave(file.path(envrmt$path_figures, "abb_anhang_ntree.png"), p_ntree,
+       width = 16, height = 6, units = "cm", dpi = 600)
+ggsave(file.path(envrmt$path_figures, "abb_anhang_ntree.pdf"), p_ntree,
+       width = 16, height = 6, units = "cm", device = cairo_pdf)
+
 
 
 ### ============================================================
@@ -296,6 +480,7 @@ schwellen <- c(hitze_tage = 10, nacht_mean_temp = 15.5, heisse_stunden = 50,
 # Dokumentation: was wird ausgeblendet? (Siedlung soll sichtbar bleiben)
 versiegelung <- resample(rast(file.path(envrmt$path_predictors_stack,
                                         "predictor_stack_10m.tif"))[["versiegelung"]], ref)
+
 schwellen_doku <- do.call(rbind, lapply(karten_liste, function(k) {
   v <- as.data.frame(c(k$raster, versiegelung), na.rm = TRUE)
   names(v) <- c("wert", "versiegelung")
@@ -306,8 +491,10 @@ schwellen_doku <- do.call(rbind, lapply(karten_liste, function(k) {
              davon_unbebaut_pct = round(100 * mean(v$versiegelung[aus] < 10), 1),     # davon unbebaut (< 10 % versiegelt)
              bebaut_ausgebl_pct = round(100 * mean(aus[v$versiegelung >= 50]), 1))    # Siedlung (>= 50 %) transparent
 }))
+
 print(schwellen_doku, row.names = FALSE)
 write.csv(schwellen_doku, file.path(envrmt$path_tables, "darstellungsschwellen.csv"), row.names = FALSE)
+
 
 # Kopie der Kartenliste mit ausgeblendeten Werten (Original wird gesichert)
 karten_liste_flaechig <- karten_liste
@@ -318,19 +505,22 @@ karten_liste <- lapply(karten_liste, function(k) {
   k
 })
 
+
 # Test (schnell) + finale Version
 abb_grau_test <- baue_abbildung(maxcell = 5e5)
-ggsave(file.path(envrmt$path_maps, "test_abbildung_grau.pdf"), abb_grau_test,
-       width = 16, height = 22, units = "cm", device = cairo_pdf)
+ggsave(file.path(envrmt$path_maps, "test_abbildung_grau_v2.png"), abb_grau_test,
+       width = 15, height = 21, units = "cm", dpi = 300)
 
+
+# Final (volle Auflösung) – erst nach dem Test-OK laufen lassen
 abb_grau <- baue_abbildung(maxcell = 1e8)
-ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren_grau.pdf"),
-       abb_grau, width = 16, height = 22, units = "cm", device = cairo_pdf)
-ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren_grau.png"),
-       abb_grau, width = 16, height = 22, units = "cm", dpi = 600)
+ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren_grau_v2.png"),
+       abb_grau, width = 15, height = 21, units = "cm", dpi = 300)
+
 
 # Original-Kartenliste wiederherstellen
 karten_liste <- karten_liste_flaechig
+
 
 
 ### =======================================================

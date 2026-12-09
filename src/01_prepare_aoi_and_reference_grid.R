@@ -153,7 +153,7 @@ ggplot() +
 output_dir <- "./data/processed/study_area" # Output-Ordner definieren
 
 
-# Ordner erstellen, falls er noch nicht existiert
+# Ordner erstellen, weil er noch nicht existiert
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)#
 
 
