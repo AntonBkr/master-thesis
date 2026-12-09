@@ -230,4 +230,3 @@ terra::writeRaster(
 print(ref_raster)
 terra::plot(ref_raster)
 
-
