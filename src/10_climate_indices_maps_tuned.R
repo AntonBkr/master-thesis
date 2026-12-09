@@ -505,6 +505,3 @@ magick::image_write(
   hourly_auto_gif,
   path = file.path(envrmt$path_maps, "marburg_ta200_hourly_autoscale_animation.gif")
 )
-
-
-
