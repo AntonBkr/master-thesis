@@ -1,23 +1,29 @@
-### ------------------------------------------------------- ###
-### ---  2. Preprocessing der Prädiktoren (für ClimodR) --- ###
-### ------------------------------------------------------- ###
+# ==============================================================================
+# 02_predictor_preprocessing.R
+# Preprocessing der Prädiktoren 
+# ------------------------------------------------------------------------------
+# Ziel:    alle Prädiktoren auf das 10-m-Referenzraster bringen
+# Input:   Referenzraster, DGM-Mosaik, Versiegelungskacheln, Lahn-Geometrie,
+#          Hausumringe Hessen, Sentinel-2-Bänder B04/08
+# Output:  eine fertig verarbeitete .tif-Datei je Prädiktor 
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
 
-# setup laden
+
+# ------------------------------------------------------------------------------
+# 0. Setup und Referenzraster laden
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
 
-# ========================
-# 0. Referenzraster laden
-# ========================
-
-# ref raster laden 
-  # 10m res, auf AoI geclipped, CRS: EPSG25832
+# Referenzraster einladen (10m, AoI, EPSG:25832)
 ref <- terra::rast(
   file.path(rootDir, "data", "processed", "reference_raster", "reference_raster_10m.tif")
 )
 
 
-# Predictor auf Referenzraster brigen, maskieren und layer benennen
+# Prädiktor auf Referenzraster bringen, maskieren und layer benennen
 to_ref <- function(x, ref, layer_name, method = "bilinear") {
   
   if (!terra::same.crs(x, ref)) {
@@ -33,9 +39,9 @@ to_ref <- function(x, ref, layer_name, method = "bilinear") {
 }
 
 
-# ============================
-# 1. DGM (Höhe, Slope Aspect) 
-# ============================
+# ------------------------------------------------------------------------------
+# 1. DGM einladen und Höhe, Slope, Aspect ableiten
+# ------------------------------------------------------------------------------
 
 # DGM einladen
 dgm_raw <- terra::rast(
@@ -52,7 +58,8 @@ hoehe_10m <- to_ref(
 )
 
 
-# Slope und Aspect zuerst aus dem ursprünglichen DGM ableiten! sonst verschlechtert sich qualität!
+# Slope und Aspect zuerst aus dem ursprünglichen DGM ableiten
+# (sonst verschlechtert sich die Qualität!)
 slope_raw <- terra::terrain(
   dgm_raw,
   v = "slope",
@@ -98,17 +105,7 @@ aspect_cos <- to_ref(
 )
 
 
-# Optional: Aspect 10 m nur zur Kontrolle/Interpretation speichern
-#aspect_10m <- terra::terrain(
-#  hoehe_10m,
-#  v = "aspect",
-#  unit = "degrees"
-#)
-
-#names(aspect_10m) <- "aspect"
-
-
-# Geometrie prüfen zws ref-raster und den topografischen Predictoren
+# Geometrie prüfen zws Referenzraster und den topografischen Prädiktoren
 terra::compareGeom(
   ref,
   c(hoehe_10m, slope_10m, aspect_sin, aspect_cos),
@@ -116,7 +113,7 @@ terra::compareGeom(
 )
 
 
-# plotten zur Kontrolle
+# Plotten zur Kontrolle
 topo_stack <- c(
   hoehe_10m,
   slope_10m,
@@ -157,19 +154,18 @@ terra::writeRaster(
 )
 
 
-
-# =====================
+# ------------------------------------------------------------------------------
 # 2. Versiegelungsgrad 
-# =====================
+# ------------------------------------------------------------------------------
 
-# Alle Copernicus-Imperviousness-Density-Tiles einlesen
+# Alle Copernicus-Imperviousness-Density-Kacheln einlesen
 imd_files <- list.files(
   path = file.path(rootDir, "data", "raw", "versiegelung"),
   pattern = "\\.tif$",
   full.names = TRUE
 )
 
-# versiegelung tiles als liste laden
+# Versiegelungs-Kacheln als Liste laden
 imd_list <- lapply(imd_files, terra::rast)
 
 
@@ -180,21 +176,22 @@ terra::res(imd_list[[1]])
 terra::ext(imd_list[[1]])
 
 
-# tiles zu einem mosaic zusammenführen
+# Kacheln zu einem Mosaic zusammenführen
 imd_mosaic <- do.call(
   terra::mosaic,
   c(imd_list, fun = "mean")
 )
-
 print(imd_mosaic)
 
+
+# Ergebnis anschauen
 terra::plot(
   imd_mosaic,
   main = "Imperviousness Density Mosaik"
 )
 
 
-# mosaic auf referenzraster bringen
+# Mosaik auf Referenzraster bringen
 versiegelung_10m <- to_ref(
   x = imd_mosaic,
   ref = ref,
@@ -203,7 +200,8 @@ versiegelung_10m <- to_ref(
 )
 
 
-# begrenzt die Werte deines Rasters auf einen erlaubten Wertebereic (alle Werte unter 0 = 0 & über 100 = 100)
+# Begrenzt die Werte des Rasters auf einen erlaubten Wertebereich
+# (alle Werte unter 0 = 0 & über 100 = 100)
 versiegelung_10m <- terra::clamp( 
   versiegelung_10m,
   lower = 0,
@@ -212,14 +210,14 @@ versiegelung_10m <- terra::clamp(
 )
 
 
-# plotten zum test 
+# Ergebnis anschauen 
 terra::plot(
   versiegelung_10m,
   main = "Versiegelungsgrad 10 m"
 )
 
 
-# abspeichern
+# Abspeichern
 terra::writeRaster(
   versiegelung_10m,
   file.path(rootDir, "data", "processed", "predictors", "versiegelung.tif"),
@@ -227,48 +225,52 @@ terra::writeRaster(
 )
 
 
-# ====================
+# ------------------------------------------------------------------------------
 # 3. Distanz zur Lahn
-# ====================
+# ------------------------------------------------------------------------------
 
-# Distanz zur Lahn (Lahngeometrie einladen, linientyp extrahieren, leere geometrie entfernen, in project crs 25832,
-    # als geopackage abspeichern, vektorisieren -> auf ref raster rasterisierung), dist zur lahn berechnen, maskieren, plotten und abspeichern)
-# einladen
+# Lahngeometrie einladen, Linientyp extrahieren, leere Geometrien entfernen, 
+# in Projekt-CRS: 25832, als GeoPackage abspeichern, vektorisieren 
+# -> auf Referenzraster rasterisierung, Distanz zur lahn berechnen, maskieren
+
+
+# Lahngeometrie einladen
 lahn_raw <- sf::st_read(
   file.path(rootDir, "data", "raw", "distanz_lahn", "lahn_geometrie.geojson")
 )
 
 
-# geometrie checken
+# Geometrie überprüfen
 sf::st_geometry_type(lahn_raw)
 
 
-# nur liniengeometrie extrahieren (für DISTANZBERECHNUNG brauchen wir LINESTRING bzw MULTISTRING)
+# Nur Liniengeometrie extrahieren 
+# (für Dist-Berechnung brauchen wir Linestring/Multilinestring)
 lahn_lines <- sf::st_collection_extract(
   lahn_raw,
   type = "LINESTRING"
 )
 
 
-# leere geometrien entfernen
+# Leere Geometrien entfernen
 lahn_lines <- lahn_lines[!sf::st_is_empty(lahn_lines), ]
 
 
-# in projekt crs transferieren
+# In CRS 25832 transformieren
 lahn_25832 <- sf::st_transform(
   lahn_lines,
   crs = 25832
 )
 
 
-# plot zum check
+# Plot zur Überprüfung
 plot(
   sf::st_geometry(lahn_25832),
   main = "Lahn-Geometrie EPSG:25832"
 )
 
 
-# sauber abspeichern
+# Abspeichern
 sf::st_write(
   lahn_25832,
   file.path(rootDir, "data", "raw", "distanz_lahn", "lahn_marburg.gpkg"),
@@ -276,19 +278,19 @@ sf::st_write(
 )
 
 
-# in einen terra vektor umwandeln
+# in einen terra-Vektor umwandeln
 lahn_vect <- terra::vect(lahn_25832)
 
 
-# lahn auf das Referenzraster rasterisieren! 
+# Lahn auf das Referenzraster rasterisieren 
 lahn_raster <- terra::rasterize(
   lahn_vect,
   ref,
   field = 1
 )
 
-### kann gelöscht werden.
-# kontrolle & plot
+
+# Kontrolle per Plot
 terra::plot(
   lahn_raster,
   main = "Lahn rasterisiert"
@@ -302,24 +304,24 @@ plot(
 )
 
 
-# distanz zur lahn berechnen
+# Distanz zur Lahn berechnen
 distanz_lahn <- terra::distance(
   lahn_raster
 )
 
 
-# auf AoI clippen
+# auf AoI zuschneiden
 distanz_lahn <- terra::mask(
   distanz_lahn,
   ref
 )
 
 
-# layername setzen
+# Layername setzen
 names(distanz_lahn) <- "distanz_lahn"
 
 
-# plot kontrolle
+# Kontrolle per Plot
 terra::plot(
   distanz_lahn,
   main = "Distanz zur Lahn in m"
@@ -331,26 +333,28 @@ plot(
   col = "blue",
   lwd = 2
 )
+  
 
-
-# abspeichern
+# Abspeichern
 terra::writeRaster(
   distanz_lahn,
   file.path(rootDir, "data", "processed", "predictors", "distanz_lahn.tif"),
   overwrite = TRUE
 )
+# > 'dist_lahn' wurde zwar berechnet,aber nicht bei der Modellierung verwendet! 
 
 
-# ===================
+# ------------------------------------------------------------------------------
 # 4. Bebauungsdichte
-# ===================
+# ------------------------------------------------------------------------------
 
-## pfade
-# das 10-m Referenzraster
+## 4.1 Pfade zu den Daten-------------------------------------------------------
+
+# Das 10-m-Referenzraster
 ref_path <- "data/processed/reference_raster/reference_raster_10m.tif"
 
 
-# die Study Area als Polygon
+# Die Study Area als Polygon
 study_area_path <- "data/processed/study_area/study_area_marburg_500m.gpkg"
 
 
@@ -358,23 +362,22 @@ study_area_path <- "data/processed/study_area/study_area_marburg_500m.gpkg"
 buildings_path <- "data/raw/gebaeudeflaeche/HausumringeHessen/gebaeude-he.shp"
 
 
-# Output Ordner
+# Output-Ordner
 out_dir <- "data/processed/predictors/bebauungsdichte"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 
-# daten einladen
+# Daten einladen
 study_area <- st_read(study_area_path, quiet = FALSE)
 buildings <- st_read(buildings_path, quiet = FALSE)
 
 
+## 4.2 Temporäres gepuffertes Referenzraster für Focal-Berechnung---------------
 
-# ------------------------------------------------------------
-# Temporäres gepuffertes Referenzraster für Focal-Berechnung
-# ------------------------------------------------------------
-# Warum?
-  # Die Bebauungsdichte wird mit Kreisfenstern bis 250 m berechnet
-  # Dafür braucht focal() auch Rasterzellen außerhalb der finalen Study Area -> sonst NA-Ränder
+## Warum?:
+# Die Bebauungsdichte wird mit Kreisfenstern bis 250 m berechnet
+# Dafür braucht focal() auch Rasterzellen außerhalb der finalen Study Area
+# -> sonst NA-Ränder
 
 max_radius_m <- 250
 
@@ -414,9 +417,7 @@ cat("\n--- CRS Gebäude nach Fix ---\n")
 print(st_crs(buildings))
 
 
-# ------------------------------------------------------------
-# 6.2b Koordinaten-Kontrolle
-# ------------------------------------------------------------
+## 4.3 Koordinaten-Kontrolle----------------------------------------------------
 
 cat("\n--- Bounding Box Study Area ---\n")
 print(st_bbox(study_area))
@@ -425,9 +426,8 @@ cat("\n--- Bounding Box Gebäude Hessen ---\n")
 print(st_bbox(buildings))
 
 
-# ------------------------------------------------------------
-# 6.3 Study Area um 250 m puffern
-# ------------------------------------------------------------
+## 4.4 Study Area um 250 m puffern----------------------------------------------
+
 # Der größte Bebauungsdichte-Radius ist 250 m.
 # Deshalb brauchen wir Gebäude auch außerhalb der finalen Study Area.
 
@@ -446,27 +446,29 @@ st_write(
 )
 
 
-# ------------------------------------------------------------
-# 6.4 Gebäude auf Study Area + 250 m zuschneiden
-# ------------------------------------------------------------
+## 4.5 Gebäude auf Study Area + 250 m zuschneiden--------------------------------
 
 # Grober Zuschnitt per Bounding Box, damit st_intersection schneller wird
 buildings_crop <- st_crop(buildings, st_bbox(study_area_250m))
 
+
 # Geometrien reparieren
 buildings_crop <- st_make_valid(buildings_crop)
+
 
 # Exakter Zuschnitt auf 250-m-Puffer
 buildings_clip <- st_intersection(buildings_crop, study_area_250m)
 
+
 # Nur Polygon-Geometrien behalten
 buildings_clip <- st_collection_extract(buildings_clip, "POLYGON")
+
 
 # Falls durch intersection leere Geometrien entstanden sind: entfernen
 buildings_clip <- buildings_clip[!st_is_empty(buildings_clip), ]
 
 
-# Optional speichern
+# Abspeichern
 st_write(
   buildings_clip,
   file.path(out_dir, "buildings_study_area_250m.gpkg"),
@@ -475,7 +477,7 @@ st_write(
 )
 
 
-# plot als kontrolle
+# Plot als Kontrolle
 plot(
   st_geometry(study_area_250m),
   border = "red",
@@ -490,9 +492,7 @@ plot(
 )
 
 
-# ------------------------------------------------------------
-# Gebäudegrundflächen als Flächenanteil pro 10-m-Zelle rasterisieren
-# ------------------------------------------------------------
+## 4.6 Gebäudegrundflächen als Flächenanteil pro 10-m-Zelle rasterisieren--------
 
 buildings_vect <- vect(buildings_clip)
 
@@ -512,7 +512,7 @@ writeRaster(
   overwrite = TRUE
 )
 
-# Kontrolle
+# Plot als Kontrolle
 plot(
   building_fraction,
   main = "Gebäudeanteil pro 10-m-Zelle"
@@ -522,32 +522,36 @@ cat("\n--- Wertebereich building_fraction ---\n")
 print(global(building_fraction, range, na.rm = TRUE))
 
 
-# ------------------------------------------------------------
-# 6.7 Funktionen für Bebauungsdichte
-# ------------------------------------------------------------
+## 4.7 Funktionen für Bebauungsdichte--------------------------------------------
 
-# -> baut den KREISRADIUS:
-make_circular_kernel <- function(r, radius_m) { # Erstellt ein kreisförmiges Suchfenster für focal()
-                                                # Radius r = Umkreis, in der Bebauungsdichte berechnet wird
-  cellsize <- res(r)[1] # zellgröße aus raster auslesen
+# "make_circular_kernel" baut den Kreisradius:
+make_circular_kernel <- function(r, radius_m) { 
+  # Erstellt ein Kreisförmiges Suchfenster für focal()
+  # Radius 'radius_m' = Umkreis, in der Bebauungsdichte berechnet wird
+  cellsize <- res(r)[1] # Zellgröße aus Raster auslesen
   
   # Sicherheitscheck: quadratische Zellen
   if (!isTRUE(all.equal(res(r)[1], res(r)[2]))) {
     stop("Rasterzellen sind nicht quadratisch. Prüfe dein Referenzraster.")
   }
-  
-  radius_cells <- ceiling(radius_m / cellsize) # radius von metern in rasterzellen umrechnen 
-  
-  x <- -radius_cells:radius_cells # rasterposition zur erstellung von "mittel-zelle"
+  # radius von Metern in Rasterzellen umrechnen   
+  radius_cells <- ceiling(radius_m / cellsize)
+
+  # Rasterposition zur Erstellung von "Mittelzelle"
+  x <- -radius_cells:radius_cells 
   y <- -radius_cells:radius_cells
+
   
   coords <- expand.grid(x = x, y = y)
   
-  dist_m <- sqrt(coords$x^2 + coords$y^2) * cellsize # abstand jeder zelle zur mittel-zelle berechnen
-  
-  inside <- dist_m <= radius_m # zur zellen innerhalb des gewünschten Kreisradius behalten!
-  
-  w <- matrix( # aus TRUE und FALSE eine Matrix für focal() bauen!
+  # Abstand jeder Zelle zur Mittelzelle berechnen  
+  dist_m <- sqrt(coords$x^2 + coords$y^2) * cellsize 
+
+  # Zur Zellen innerhalb des gewünschten Kreisradius behalten
+  inside <- dist_m <= radius_m 
+
+  # aus TRUE und FALSE eine Matrix für focal() bauen! 
+  w <- matrix( 
     inside,
     nrow = length(y),
     ncol = length(x),
@@ -562,26 +566,29 @@ make_circular_kernel <- function(r, radius_m) { # Erstellt ein kreisförmiges Su
 }
 
 
-# -> nutz den Kreis dann, um pro Rasterzelle den MITTLEREN GEBÄUDEANTEIL im Umfeld zu berechnen
+# "calc_building_density" nutzt den Kreis dann, um pro Rasterzelle den 
+# Mittleren Gebäudeanteil im Umfeld zu berechnen
 calc_building_density <- function(building_fraction, radius_m, out_dir) {   
   
   message("Berechne Bebauungsdichte für Radius ", radius_m, " m...")
   
-  w <- make_circular_kernel(building_fraction, radius_m) # kreisförmiges suchfenster erstellen
+  w <- make_circular_kernel(building_fraction, radius_m) 
+  # kreisförmiges Suchfenster erstellen
   
   # focal() = Nachbarschaftsberechnungen auf Rasterdaten
-  # geht zelle für zelle durch und schaut sich umgebung der Zellen an -> daraus wird dann neuer Wert berechnet (= density)
-  density <- focal(  # für jede Zelle -> mittleren Gebäudeanteil im Umkreis berechnen! 
-    building_fraction, # bulding_fraction enthälft den Gebäudeanteil je 10m Zelle
-    w = w,             # = kreisförmiges suchfenster
-    fun = "sum",       # werte innerhalb des fensters werden aufsummiert 
+  # geht Zelle für Zelle durch und schaut sich umgebung der Zellen an 
+  # -> daraus wird dann neuer Wert berechnet (= density)
+  density <- focal(# für jede Zelle:mittleren Gebäudeanteil im Umkreis berechnen
+    building_fraction,# bulding_fraction enthälft den Gebäudeanteil je 10m Zelle
+    w = w,             # = kreisförmiges Suchfenster
+    fun = "sum",       # Werte innerhalb des Fensters werden aufsummiert 
     na.policy = "omit",
     fillvalue = NA
   )
   
-  names(density) <- paste0("bebauungsdichte_", radius_m, "m") # layer benennen
+  names(density) <- paste0("bebauungsdichte_", radius_m, "m") # Layer benennen
   
-  # zwischenergebnis abspeichern
+  # Zwischenergebnis abspeichern
   out_path <- file.path( 
     out_dir,
     paste0("bebauungsdichte_", radius_m, "m_unmasked.tif")
@@ -597,10 +604,9 @@ calc_building_density <- function(building_fraction, radius_m, out_dir) {
 }
 
 
-# ------------------------------------------------------------
-# 6.8 Bebauungsdichte für 50, 100 und 250 m berechnen
-# ------------------------------------------------------------
+## 4.8 Bebauungsdichte für 50, 100 und 250 m berechnen---------------------------
 
+# Funktion auf die drei Radien anwenden
 beb_50_unmasked <- calc_building_density(
   building_fraction = building_fraction,
   radius_m = 50,
@@ -620,14 +626,16 @@ beb_250_unmasked <- calc_building_density(
 )
 
 
-# ------------------------------------------------------------
-# 6.9 Ergebnisse zurück auf finales Referenzraster bringen
-# ------------------------------------------------------------
-# Berechnet wurde auf ref_buffered -> andere funktion als ganz unten (bzw vilt ganz oben) weil in der function was anders ist! 
-# Finale Predictor sollen aber exakt dieselbe Geometrie wie ref haben -> zurück auf ref raster! 
+## 4.9 Ergebnisse zurück auf finales Referenzraster bringen----------------------
 
+# Berechnet wurde auf Basis von 'ref_buffered' -> andere Funktion als ganz unten
+# weil in der Funktion was anders ist! 
+# Finale Prädiktoren sollen aber exakt dieselbe Geometrie wie 'ref' haben 
+# -> zurück auf ref-Raster  
 
-finalize_to_ref <- function(x, ref, layer_name) { # x = gepuffertes Bebauungsdichte-Raster, ref = finales referenzraster, layer_name = gewünschter Layername!
+finalize_to_ref <- function(x, ref, layer_name) { 
+  #   x = gepuffertes Bebauungsdichte-Raster, 
+  # ref = finales Referenzraster, layer_name = gewünschter Layername!
   
   x_final <- terra::crop(
     x,
@@ -669,9 +677,7 @@ beb_250 <- finalize_to_ref(
 )
 
 
-# ------------------------------------------------------------
-# 6.10. Finale Raster speichern
-# ------------------------------------------------------------
+## 4.10 Finale Raster speichern--------------------------------------------------
 
 writeRaster(
   beb_50,
@@ -691,13 +697,12 @@ writeRaster(
   overwrite = TRUE
 )
 
-# -> bebauungsdichte_50m  = mittlerer Gebäudeanteil im Umkreis von 50, 100 und 250m 
-# -> Je größer der Radius (Puffer), desto mehr Zellen werden in die Berechnung einbezogen (generalisiertr)
+# Bebauungsdichte = mittlerer Gebäudeanteil im Umkreis von 50, 100 und 250m 
 
 
-# ==========
+# ------------------------------------------------------------------------------
 # 5. NDVI
-# ==========
+# ------------------------------------------------------------------------------
 
 # relevante Bänder  (4 und 8) zur Berechnung des NDVI einladen
 b04 <- terra::rast("./data/raw/ndvi/T32UMB_20250612T102559_B04_10m.jp2")
