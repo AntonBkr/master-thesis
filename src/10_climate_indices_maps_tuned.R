@@ -1,10 +1,28 @@
-### ------------------------------------------------------------
-### 0. Setup laden & daten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 10_climate_indices_maps_tuned.R
+# Klimaindex-Karten (getuntes dynamisches Modell)
+# ------------------------------------------------------------------------------
+# Ziel:    wie 08, aber mit den Karten des getunten Modells (mtry = 6):
+#          Hitzetage, Tropennächte, mittlere Nachttemperatur, heiße Stunden,
+#          Wärmebelastungsindex (nachts); zusätzlich zwei GIFs
+# Input:   stündliche Karten Ta_200_dynamic_tuned_*.tif (aus 09),
+#          station_coordinates_climodR.csv (aus 04), final_hourly_clean.csv (06)
+# Output:  hitze_tage_, tropen_naechte_, nacht_mean_temp_, heisse_stunden_,
+#          waermebelastung_karte_tuned (je .tif + .png),
+#          marburg_ta200_animation.gif,
+#          marburg_ta200_hourly_autoscale_animation.gif
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden & Daten einladen
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
 
-# final_hourly_clean.csv einladen (für den Realitäts-Check und ggf. spätere Stationspunkte)
+# final_hourly_clean.csv einladen (für den Realitäts-Check)
 final_hourly_path <- file.path(
   rootDir,
   "climodR",
@@ -12,6 +30,7 @@ final_hourly_path <- file.path(
   "tfinal",
   "final_hourly_clean.csv"
 )
+
 
 final_hourly_clean <- readr::read_csv(final_hourly_path, show_col_types = FALSE)
 
@@ -22,18 +41,16 @@ hourly_tif_data_tuned <- terra::rast(
 )
 
 
-# global Min/Max NUR über die getunten ca. 2.898 Karten berechnen > um eine einheitliche RANGE für das GIF zu haben!!
+# Wertebereich über alle 2.898 getunten Karten (nur zur Kontrolle)
 minmax_tuned <- terra::minmax(hourly_tif_data_tuned)
 global_range <- c(min(minmax_tuned[1, ]), max(minmax_tuned[2, ]))
 
 print(global_range)   # 2.177772 bis 40.582844 °C (= Wertebereich des gesamten Datensatzes!)
 
 
-
-### ------------------------------------------------------------
-### 1. Metadaten-Tabelle bauen (datetime, date, hour, night_id) > gleich wie 08_climate...R
-### ------------------------------------------------------------
-
+# ------------------------------------------------------------------------------
+# 1. Metadaten-Tabelle bauen (datetime, date, hour, night_id) > vgl. 08
+# ------------------------------------------------------------------------------
 
 # hourly_time = Datum & Uhrzeit aus jedem dateinamen holen
 hourly_time <- stringr::str_extract( # sucht das unten angebenene muster in den dateinamen (vergisst rest)
@@ -73,35 +90,40 @@ hourly_meta <- tibble::tibble(
     )
   )
 
+
 # Check
 dim(hourly_meta)
 head(hourly_meta)
 
 
-### ============================
-### KARTE A: ANZAHL HITZETAGE 
-### ============================
+# ------------------------------------------------------------------------------
+# 2. Karte A: Anzahl Hitzetage
+# ------------------------------------------------------------------------------
 
-# 1. daily max berechnen
+## 2.1 Tagesmaxima berechnen----------------------------------------------------
+
 daily_max_stack_tuned <- terra::tapp(hourly_tif_data_tuned, index = hourly_meta$date, fun = "max")
 
 
-### 2. schwellenwerte (°C) anwenden für berechnung der zielvariablen
+## 2.2 Schwellenwert 30 °C anwenden (Hitzetag ja/nein)--------------------------
+
 # für jede zelle & jeden tag prüfen: war der Wert >= 30?
 hitze_tage_tuned <- daily_max_stack_tuned >= 30
 print(hitze_tage_tuned)
-# nlyr = 121 und nicht 123 wie eigentlich erwartet im Unteruschungszeitraum!
-# die fehlenden ~54 Stunden Anfang Juni scheinen 2 ganze Kalendertage komplett rauszunehmen (keine einzige Stunde an diesen Tagen vorhanden)
+# nlyr = 121 statt 123 (Mai-August): Datenlücke vom 05.06. 19 Uhr bis
+# 08.06. 0 Uhr (54 Std) -> 06. und 07.06. fehlen komplett
 
 
-### 3. Über alle Tag-Layer summieren
+## 2.3 Über alle Tag-Layer summieren--------------------------------------------
+
 # nicht mehr pro Tag ein Ergebnis, sondern einen einzigen Wert pro Zelle ("an wie vielen der ~121 Tage wars an dieser Stelle ein Hitzetag?)
 hitze_tage_karte_tuned <- terra::app(hitze_tage_tuned, fun = "sum")
 print(hitze_tage_karte_tuned)
 plot(hitze_tage_karte_tuned)
 
 
-### 4. Hitzetage-Karte speichern (TIF & PNG)
+## 2.4 Hitzetage-Karte speichern (TIF & PNG)------------------------------------
+
 # TIF speichern
 terra::writeRaster(
   hitze_tage_karte_tuned,
@@ -135,11 +157,9 @@ points(unique(coords_points[, c("x", "y")]), pch = 16, cex = 0.5)
 dev.off()
 
 
-
-
-### ==============================
-### KARTE B: Anzahl TROPENNÄCHTE 
-### ==============================
+# ------------------------------------------------------------------------------
+# 3. Karte B: Anzahl Tropennächte
+# ------------------------------------------------------------------------------
 
 # nur nacht layer aus dem stack rausfiltern (Positionen der Layer, bei denen night_id nicht NA)
 night_positions <- which(!is.na(hourly_meta$night_id))
@@ -193,10 +213,9 @@ points(unique(coords_points[, c("x", "y")]), pch = 16, cex = 0.5)
 dev.off()
 
 
-
-### ==================================
-### KARTE C: Mittlere Nachttemperatur
-### ==================================
+# ------------------------------------------------------------------------------
+# 4. Karte C: Mittlere Nachttemperatur
+# ------------------------------------------------------------------------------
 
 # -> anders als bei den Karten A & B braucht man kein tapp() also keine Gruppierung
 # -> einen einzigen durchschnittswert über den gesamten Zeitraum (nicht mittelwert pro nacht deswegen kein tapp() schritt!)
@@ -236,11 +255,9 @@ points(unique(coords_points[, c("x", "y")]), pch = 16, cex = 0.5)
 dev.off()
 
 
-
-
-### ==================================
-### KARTE D: ANZAHL HEIßER STUNDEN
-### ==================================
+# ------------------------------------------------------------------------------
+# 5. Karte D: Anzahl heißer Stunden
+# ------------------------------------------------------------------------------
 
 heisse_stunden_tuned <- hourly_tif_data_tuned >= 30
 
@@ -277,9 +294,9 @@ dev.off()
 
 
 
-### ==========================================
-### KARTE E: Kontinuierlicher Wärmebelastungsindex (NACHTS)
-### ==========================================
+# ------------------------------------------------------------------------------
+# 6. Karte E: Wärmebelastungsindex (nachts)
+# ------------------------------------------------------------------------------
 
 # formel: Index = Σ max(0, Tmin_Nacht − 20°C) über alle Nächte
 waermebelastung_karte_tuned <- terra::app(tropical_night_stack_tuned, fun = function(x){  
@@ -308,7 +325,7 @@ png(
 terra::plot(
   waermebelastung_karte_tuned,
   main = "",
-  plg = list(title = "Index [°C-Summe]", title.cex = 0.8),   # <- hier korrigiert, innerhalb des Aufrufs
+  plg = list(title = "Index [°C-Summe]", title.cex = 0.8),
   mar = c(3, 3, 4, 6)
 )
 
@@ -317,27 +334,32 @@ title(main = "Marburg: Wärmebelastungsindex (Nächte, Basis 20°C,  mtry=6 getu
 points(unique(coords_points[, c("x", "y")]), pch = 16, cex = 0.5)
 dev.off()
 
-## -> wichtige Aussage zum Wärmebelastungsindex:
+# -> wichtige Aussage zum Wärmebelastungsindex:
 # Der Wärmebelastungsindex einer Rasterzelle entspricht der Summe aller nächtlichen Überschreitungen von 20°C über den gesamten Untersuchungszeitraum (in °C)
 
 
+# ------------------------------------------------------------------------------
+# 7. GIF der stündlichen Karten (feste Skala)
+# ------------------------------------------------------------------------------
 
-### ==========================================
-### GIF aller STÜNDLICHEN Karten bauen 
-### ==========================================
+## 7.1 Farbskala festlegen (1-°C-Klassen)---------------------------------------
 
 sample_layers <- hourly_tif_data_tuned[[seq(1, terra::nlyr(hourly_tif_data_tuned), by = 10)]]
 
+
 # ALLE Werte aus allen Stichproben-Layern in EINEN Vektor holen (nicht pro Layer!)
 alle_werte <- as.vector(terra::values(sample_layers))
+
 
 # EIN echtes 2./98.-Perzentil über ALLE Werte gemeinsam
 display_range <- quantile(alle_werte, probs = c(0.02, 0.98), na.rm = TRUE)
 print(display_range)
 
+
 # auf ganze Grad runden, für glatte Klassengrenzen
 range_min <- floor(display_range[1])
 range_max <- ceiling(display_range[2])
+
 
 # Klassengrenzen: 1 Grad Schritte
 breaks <- seq(range_min, range_max, by = 1)
@@ -349,7 +371,8 @@ farben <- hcl.colors(n_classes, "viridis")
 print(n_classes) # mein GIF hat jzt 25 Klassen/abstufungen in 1°C schritten! 
 
 
-### funktion die layer einlädt > passenden zeitstempel dazu findet > die output dateinamen anpasst > png öffnen und plotten!
+## 7.2 Funktion: ein Bild (PNG) pro Stunde erzeugen-----------------------------
+
 make_gif_frame <- function(layer_index) {
   
   # den einzelnen Layer an dieser Position aus hourly_tif_data_tuned rausholen
@@ -369,7 +392,7 @@ make_gif_frame <- function(layer_index) {
   r_clamped <- terra::clamp(r, lower = range_min, upper = range_max, values = TRUE)
   
   
-  # png() öffnen → terra::plot() mit range = global_range (die feste Skala!) und main =  dem formatierten Zeitstempel → dev.off()
+  # PNG öffnen, Karte mit festen Klassen (breaks) und Zeitstempel plotten
   png(
     filename = frame_path, width = 800, height = 640, res = 150)
   
@@ -381,7 +404,8 @@ make_gif_frame <- function(layer_index) {
 }
   
 
-### loop über alle 2.898 dateien/karten
+## 7.3 Schleife über alle 2.898 Karten------------------------------------------
+
 n_frames <- terra::nlyr(hourly_tif_data_tuned) # nlyr() sagt mir wv layer im stack sind (2898)
 n_frames
 
@@ -400,12 +424,13 @@ system.time({
 
 
 
-### gif erstellen
-# 1. alle Frame-Pfade auflisten – list.files() auf envrmt$path_gifs, Pattern .png, full.names = TRUE
+## 7.4 GIF erstellen------------------------------------------------------------
+
+# alle Frame-Pfade auflisten – list.files() auf envrmt$path_gifs, Pattern .png, full.names = TRUE
 every_frame_path <- list.files(envrmt$path_gifs, pattern = ".png", full.names = TRUE)
 
 
-# 2. Jedes Bild einlesen UND gleich verkleinern – wichtig: nicht alle 2.898 Bilder in voller Größe auf einmal laden (RAM-Problem!), 
+# Jedes Bild einlesen UND gleich verkleinern – wichtig: nicht alle 2.898 Bilder in voller Größe auf einmal laden (RAM-Problem!), 
     # sondern in einer Schleife (lapply()) jedes Bild sofort nach dem Einlesen mit magick::image_scale() verkleinern (z. B. auf "600" Breite
 every_pic_minimized <- lapply(every_frame_path, function(pfad) {
   bild <- magick::image_read(pfad)
@@ -413,27 +438,26 @@ every_pic_minimized <- lapply(every_frame_path, function(pfad) {
 })
 
 
-# 3. Alle verkleinerten Bilder zu einem gemeinsamen "Stapel" zusammenfügen 
+# Alle verkleinerten Bilder zu einem gemeinsamen "Stapel" zusammenfügen 
 pic_stack <- magick::image_join(every_pic_minimized)
 
 
-# 4. Diesen Stapel zu einer Animation machen 
+# Diesen Stapel zu einer Animation machen 
 final_gif <- magick::image_animate(pic_stack, fps = 10)
 
 
-# 5. Als Datei speichern – magick::image_write(), Zielpfad in envrmt$path_gifs oder direkt in envrmt$path_maps
+# Als Datei speichern – magick::image_write(), Zielpfad in envrmt$path_gifs oder direkt in envrmt$path_maps
 magick::image_write(final_gif, path = file.path(envrmt$path_maps, "marburg_ta200_animation.gif"))
 
 
+# ------------------------------------------------------------------------------
+# 8. GIF der stündlichen Karten (automatische Skala pro Stunde)
+# ------------------------------------------------------------------------------
 
-### ==========================================
-### GIF: Stündliche Karten, automatische Pro-Stunde-Skala
-### ==========================================
-# NEU: eigene Frames rendern (nicht mehr die alten PNGs aus dynamic_png_tuned nutzen!)
-# Grund: die dortigen Titel wurden beim OneDrive-Revert-Fix mit main=names(r) überschrieben,
-# das zeigt KEIN Datum mehr. Hier neu rendern, mit korrektem Zeitstempel im Titel.
+# eigene Bilder rendern statt der PNGs aus dynamic_png_tuned,
+# damit Datum und Uhrzeit im Titel stehen
 
-# Funktion fast identisch zu make_gif_frame(), aber OHNE range= (automatische Skala pro Stunde)
+# Funktion fast identisch zu make_gif_frame(), aber OHNE range (automatische Skala pro Stunde)
 make_gif_frame_autoscale <- function(layer_index) {
   
   r <- hourly_tif_data_tuned[[layer_index]]
