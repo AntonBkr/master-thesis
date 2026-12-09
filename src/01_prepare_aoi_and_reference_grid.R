@@ -1,28 +1,34 @@
-### ------------------------------------------------------- ###
-### ---  1. Erstellung von AoI, Reference Grid and DGM  --- ###
-### ------------------------------------------------------- ###
+# ==============================================================================
+# 01_prepare_aoi_and_reference_grid.R
+# Untersuchungsgebiet (AoI), Referenzraster und DGM 
+# ------------------------------------------------------------------------------
+# Ziel:    DGM-Mosaik aus Kacheln, AoI (Stationen + 500m-Puffer), 
+#          10-m-Referenz-Raster.
+# Input:   DGM-Kacheln, Stationsliste (Excel)
+# Output:  dgm1_marburg_mosaic_epsg25832.tif, study_area_marburg_500m.gpkg, 
+#          reference_raster_10m.tif
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
 
-# ========================
-# 0. source environment
-# ========================
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden
+# ------------------------------------------------------------------------------
 
 source("src/00_setup_master.R")
 
 
+# ------------------------------------------------------------------------------
+# 1. 1-m-DGM aus Kacheln erstellen 
+# ------------------------------------------------------------------------------
 
-# ==============================
-# 1. Create 1m-DGM from tiles
-# ==============================
-
-# directories
+# Ordner
 dgm_folder <- "C:/Users/anton/OneDrive/Desktop/Master/masterarbeit/data/raw/dgm"
 output_folder <- "C:/Users/anton/OneDrive/Desktop/Master/masterarbeit/data/processed/predictors/dgm"
-
-
 dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
 
 
-# files listen
+# Alle Tif-Dateien in dem Ordner auflisten
 dgm_files <- list.files(
   dgm_folder,
   pattern = "\\.tif$",
@@ -30,7 +36,7 @@ dgm_files <- list.files(
 )
 
 
-# gelistete files einladen
+# Aufgelistete Tif-Dateien einladen
 dgm_tiles <- lapply(dgm_files, rast)
 
 
@@ -51,9 +57,7 @@ print(res(dgm_tiles[[1]]))
 dgm_mosaic <- merge(sprc(dgm_tiles))
 
 
-
 # Qualitätskontrolle: Plot + Metadaten
-
 cat("\n--- Kontrolle DGM-Mosaik ---\n")
 
 cat("\nKoordinatensystem:\n")
@@ -88,10 +92,9 @@ writeRaster(
 )
 
 
-
-# ============================================================
-# 2. Create Study Area (AoI) with 500m puffer
-# ============================================================
+# ------------------------------------------------------------------------------
+# 2. Untersuchungsgebiet (AoI) mit 500-m-Puffer erstellen
+# ------------------------------------------------------------------------------
 
 # Stationsdaten aus Excel einladen
 stations <- read_excel("./data/raw/stations/Dokumentation_Umweltsensoren_Uni_fixed.xlsx")
@@ -153,11 +156,11 @@ ggplot() +
 output_dir <- "./data/processed/study_area" # Output-Ordner definieren
 
 
-# Ordner erstellen, weil er noch nicht existiert
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)#
+# Ordner erstellen, falls er noch nicht existiert
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 
-# abspeichern
+# AoI abspeichern
 st_write(
   study_area_sf,
   file.path(output_dir, "study_area_marburg_500m.gpkg"),
@@ -165,10 +168,9 @@ st_write(
 )
 
 
-
-# =======================================================
-# 3. Create 10m-reference raster for resampling/cutting
-# =======================================================
+# ------------------------------------------------------------------------------
+# 3. 10-m-Referenzraster erstellen (für Resampling und Zuschneiden)
+# ------------------------------------------------------------------------------
 
 # Grundeinstellungen definieren
 crs_project <- "EPSG:25832"
@@ -186,7 +188,7 @@ study_area_25832 <- sf::st_transform(
 study_area_vect <- terra::vect(study_area_25832)
 
 
-# Leeres 10-m-Referenzraster erstellen (!!)  
+# Leeres 10-m-Referenzraster erstellen 
 ref_raster <- terra::rast(
   ext = terra::ext(study_area_vect),
   resolution = target_resolution,
@@ -195,8 +197,8 @@ ref_raster <- terra::rast(
 
 
 # Rasterzellen innerhalb des Untersuchungsgebiets markieren
-  # Das Raster bekommt hier einen Dummy-Wert von 1
-  # > Dadurch kann es später als Maske verwendet werden
+# Das Raster bekommt hier einen Dummy-Wert von 1
+# > Dadurch kann es später als Maske verwendet werden
 ref_raster <- terra::rasterize(
   study_area_vect,
   ref_raster,
@@ -207,12 +209,14 @@ ref_raster <- terra::rasterize(
 # Namen setzen
 names(ref_raster) <- "reference_grid"
 
-# output ordner kreieren
+
+# Output-Ordner erstellen
 dir.create(
   file.path(rootDir, "data", "processed", "reference_raster"),
   recursive = TRUE,
   showWarnings = FALSE
 )
+
 
 # Referenzraster speichern
 terra::writeRaster(
@@ -225,3 +229,5 @@ terra::writeRaster(
 # Kontrolle
 print(ref_raster)
 terra::plot(ref_raster)
+
+
