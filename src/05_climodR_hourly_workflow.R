@@ -1,44 +1,55 @@
-# 05_climodR_hourly_workflow
-# ==============================================================================================================
-# Ziel   = mit climodR workflow so gut es geht eine stündliche Auflösung der Daten zu bekommen
-# Input  = lange csv tabelle mit allen Stationen stündl. aggregiert, csv der Coords, predictoren/pred stack 
-# Output = final_hourly.csv, final_hourly_model_data.csv (modellierungs datensatz)
-# ==============================================================================================================
+# ==============================================================================
+# 05_climodR_hourly_workflow.R
+# climodR-Workflow (stündlich)
+# ------------------------------------------------------------------------------
+# Ziel:    Stationsdaten mit climodR stündlich aufbereiten und die
+#          Prädiktorwerte an jede Station und Stunde anhängen
+# Input:   station_weather_hourly_long.csv, station_coordinates_climodR.csv
+#          (aus 04), Prädiktor-Raster (aus 02), Referenzraster (aus 01)
+# Output:  final_hourly.csv (climodR/output/tfinal) + Zwischendateien im
+#          climodR-Projektordner
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
 
 
-# ------------------------------------------------------------
+# ------------------------------------------------------------------------------
 # 0. Setup laden
-# ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+
 source("00_setup_master.R")
 
 
+# ------------------------------------------------------------------------------
+# 1. climodR-Projekt anlegen
+# ------------------------------------------------------------------------------
 
-# climodR project path festlegen 
+# climodR Projektpfad festlegen 
 climodr_project_dir <- file.path(
   rootDir,
   "climodR"
 )
 
 
-# climodR environment anlegen
+# climodR Umgebung/Environment anlegen
 envrmt <- envi.create(
   proj_path = climodr_project_dir,
   memfrac = 0.7
 )
 
+
 print(envrmt)
 names(envrmt)
 
 
+# ------------------------------------------------------------------------------
+# 2. Plot-Description (.csv) für climodR anpassen
+# ------------------------------------------------------------------------------
 
-####-------------------------------------------------------------------
-#### 01. Plot-Description (.csv) für climodR workflow suitable machen
-####-------------------------------------------------------------------
+# die plot_description CSV noch ein wenig anpassen für climodR Syntax! 
+# -> brauch lon/lat (WGS84) und nicht in EPSG:25832
 
-### die plot_description CSV (die in "dep"-Ordner gehört) noch ein wenig anpassen für climodR Syntax! 
-# -> brauch lon/alt (WGS84) und nicht in EPSG:25832
 
-# path festlegen
+# Pfad festlegen
 coord_path <- file.path(
   rootDir,
   "data",
@@ -59,7 +70,7 @@ station_coordinates <- read_csv(
 names(station_coordinates)
 
 
-# von EPSG:25832 --> in WGS84 (lon/lat) --> weil: lon/lat wird für climodR gebraucht
+# von EPSG25832 > in WGS84 (lon/lat) > weil: lon/lat wird für climodR gebraucht
 stations_sf_25832 <- st_as_sf(
   station_coordinates,
   coords = c("x", "y"),
@@ -67,11 +78,13 @@ stations_sf_25832 <- st_as_sf(
   remove = FALSE
 )
 
-stations_sf_4326 <- st_transform(stations_sf_25832, 4326) #epsg für WGS84 ist 4326
+# Epsg-Code für WGS84 ist 4326
+stations_sf_4326 <- st_transform(stations_sf_25832, 4326) 
 lonlat <- st_coordinates(stations_sf_4326)
 
 
-# zusammenbasteln nach gewünschtem climodR aufbau (id , plot , lon , lat , x , y...)
+# zusammenbasteln nach gewünschtem climodR aufbau:
+# "(id , plot , lon , lat , x , y...)"
 plot_description <- station_coordinates %>%
   mutate(
     id = row_number(),
@@ -93,7 +106,7 @@ plot_description <- station_coordinates %>%
   arrange(plot)
 
 
-# abspeichern in dep ordner von climodR env
+# abspeichern in 'dep'-Ordner (dependencies) von climodR-Environment
 write.csv(
   plot_description,
   file = file.path(envrmt$path_dep, "plot_description.csv"),
@@ -102,18 +115,22 @@ write.csv(
   fileEncoding = "UTF-8"
 )
 
+
 print(plot_description)
 
 
+# ------------------------------------------------------------------------------
+# 3. Stations-CSV-Dateien korrekt für climodR kreieren
+# ------------------------------------------------------------------------------
 
-####------------------------------------------------------------
-#### 02. Stations-CSV-Dateien korrekt für climodR kreieren
-####------------------------------------------------------------
+# Ziel = aus "station_weather_hourly_long.csv":
+# -> eine CSV pro Station mit: plotID, datetime, Ta_200, RH (!)
 
-# Ziel = aus "station_weather_hourly_long.csv" -> eine CSV pro Station mit: plotID, datetime, Ta_200, RH (!)
-# "datetime" wird aus year, month, day, hour reknostruiert, damit die Stunden nicht verloren gehen!
+# "datetime" wird aus year, month, day, hour reknostruiert, 
+# damit die Stunden nicht verloren gehen!
 
-# pfad zur "langen" csv tabelle mit allen Stationen
+
+# Pfad zur "langen" csv-Tabelle mit allen Stationen
 target_path <- file.path(
   rootDir,
   "data",
@@ -123,15 +140,17 @@ target_path <- file.path(
 )
 
 
-# data einlesen
+# Daten einlesen
 target <- read_csv(
   target_path,
   show_col_types = FALSE # damit readr-Meldungen nicht nerven
 )
 
 
-# check ob alles richtig geladen wurde
-names(target) # "plot"     "datetime" "date"     "year"     "month"    "day"      "doy"      "hour"     "Ta_200"   "RH"       "n_Ta_200" "n_RH"   
+# Prüfen, ob alles richtig geladen wurde
+names(target) 
+# "plot"     "datetime" "date"     "year"     "month"    "day"      "doy"     
+# "hour"     "Ta_200"   "RH"       "n_Ta_200" "n_RH"   
 
 
 # climodR gewünschtes Zeit-Format erzeugen -> datetime aus y/m/d/h selber bauen
@@ -162,7 +181,7 @@ target_climodr %>%
   group_by(plotID) %>% # nach plotID gruppieren (= eine Station)
   group_walk(~ {       # "station für station" EINE csv Datei ausschreiben
     
-    station_name <- .y$plotID[[1]] # stationsnamen (bzw plotID) der aktuellen station
+    station_name <- .y$plotID[[1]] # Stationsnamen/ID der aktuellen station
     
     station_out <- .x %>% # # data der aktuellen station
       mutate(plotID = station_name) %>%
@@ -178,29 +197,25 @@ target_climodr %>%
   })
 
 
+# ------------------------------------------------------------------------------
+# 4. climodR Workflow (hourly!)
+# ------------------------------------------------------------------------------
 
-####----------------------------------
-#### 03. climodR Workflow (hourly!)
-####----------------------------------
+## 4.1 prep.csv-----------------------------------------------------------------
 
-# ---------------
-# 3.1 prep.csv
-# ---------------
-
-csv_prep <- prep.csv(   # die spalte "hour" (!) ist nach prep.csv() nicht mehr drin aber noch in "datetime" enthalten !! 
+csv_prep <- prep.csv(   
   method = "proc",
   save_output = TRUE
 )
+# die spalte "hour" ist nach prep.csv() nicht mehr drin 
+# > aber noch in "datetime" enthalten !! 
 
-# check einbauen!
+# Überprüfen
 head(csv_prep)
 names(csv_prep)
 
 
-
-# ---------------
-# 3.2 proc.csv
-# ---------------
+## 4.2 proc.csv-----------------------------------------------------------------
 
 csv_hourly_try <- proc.csv(
   method = "hourly",
@@ -208,27 +223,27 @@ csv_hourly_try <- proc.csv(
   save_output = TRUE
 )
 
-# check einbauen! 
+# Kontrolle
 head(csv_hourly_try)
 names(csv_hourly_try)
 dim(csv_hourly_try)
 
 
-# -> hat keine (!) tabelle zurückgegeben
+# -> hat keine Tabelle zurückgegeben
 # -> aber no_NAs_.csv Dateien geschrieben die stündlich sind 
-# -> kein R-Objekt als ausgabe, aber ausgeschriebene csv Dateien in dem "workflow/tworkflow" ordner! 
+# -> kein R-Objekt als ausgabe, aber ausgeschriebene csv Dateien in dem 
+# "workflow/tworkflow" ordner! 
 
 
-### Lösung/Workaround: csv_hourly selber erstellen
-  # aus vielen daten (eine station per csv) eine gemeinsame tabelle machen (langes station zeit tabelle)
-  # gab es schonmal aber muss nun aus den gecleanten no_NAs_.csv neu erstellt werden
-  # => eine Datazeile = eine Station zu einer bestimmten Stunde (alle Stationen untereinander in einer Tabelle)
+# Lösung bzw. Workaround: csv_hourly selber erstellen:
+# Aus den einzelnen Stationsdateien eine gemeinsame lange Tabelle machen.
+# Die gab es schon, muss aber aus den bereinigten no_NAs_.csv-Dateien neu
+# erstellt werden.
+# -> Eine Zeile = eine Station zu einer bestimmten Stunde
+#    (alle Stationen untereinander in einer Tabelle)
 
 
-
-# ----------------------------------------------------------------------------------------------------
-# 3.3 climodR-bereinigte Stationsdateien wieder zu csv_hourly zusammenführen (analog zu script 04_...)
-# ----------------------------------------------------------------------------------------------------
+## 4.3 bereinigte Stationsdateien zu csv_hourly zusammenführen------------------
 
 proc_files <- grep(
   "_no_NAs\\.csv$",
@@ -237,7 +252,7 @@ proc_files <- grep(
 )
 
 
-# funktion zum verarbeiten einer station ins gewünschte climodR-format 
+# Funktion zum verarbeiten einer station ins gewünschte climodR-format 
 read_cleaned_climodr_station <- function(path) {
   
   station_data <- read.csv( # einlesen der CSV Datei 
@@ -283,8 +298,8 @@ read_cleaned_climodr_station <- function(path) {
   return(station_data)
 }
 
-# alle stationen zusammenschreiben in eine lange tabelle
-csv_hourly <- purrr::map_dfr( # geht element für element durch, erzeugt data frame mittels row-bind (zeilenweise zusammenfügen!)
+# alle Stationen zusammenschreiben in eine lange Tabelle
+csv_hourly <- purrr::map_dfr( 
   proc_files,
   read_cleaned_climodr_station
 )
@@ -293,10 +308,12 @@ csv_hourly <- purrr::map_dfr( # geht element für element durch, erzeugt data fr
 # abspeichern
 csv_hourly_out_path <- file.path(
   envrmt$path_tworkflow,
-  "all_hourly_means.csv" # muss laut fehlermeldung in spat.csv() als "all_hourly_means.csv" abgespeichert werden!
+  "all_hourly_means.csv" # muss laut fehlermeldung in spat.csv() als 
+                         # "all_hourly_means.csv" abgespeichert werden!
 )
 
-# sicherstellen, dass "csv_hourly$datetime" als text zu schreiben (sonst problemanfällig bei csv abspeichern!)
+# sicherstellen, dass "csv_hourly$datetime" als text zu schreiben 
+# (sonst problemanfällig bei csv abspeichern!)
 csv_hourly_out <- csv_hourly %>%
   mutate(
     datetime = format(
@@ -312,16 +329,12 @@ readr::write_csv(
 )
 
 # > csv_hourly beinhaltet also:
-  # = climodR-bereinigte stündliche Stationsdaten
-  # = noch ohne x/y (coords)
-  # = noch ohne Raster Predictor
+# = climodR-bereinigte stündliche Stationsdaten
+# = noch ohne x/y (coords)
+# = noch ohne Raster Predictor
 
 
-
-
-# --------------
-# 3.4 spat.csv
-# --------------
+## 4.4 spat.csv-----------------------------------------------------------------
 
 csv_spat_hourly_try <- spat.csv(
   method = "hourly",
@@ -330,18 +343,16 @@ csv_spat_hourly_try <- spat.csv(
   save_output = TRUE
 )
 
-## Fehler: [vect] coordinates must be numeric 
-  # spat.csv(method = "hourly") wurde getestet:
+# Fehler: [vect] coordinates must be numeric 
+ # spat.csv(method = "hourly") wurde getestet:
     # all_hourly_means.csv wurde bereitgestellt
     # plot_description.csv enthält numerische Koordinaten
     # trotzdem bricht spat.csv() mit [vect] coordinates must be numeric ab
 
-## Lösung: Koordinaten manuell an csv_hourly anhängen!
+# Lösung: Koordinaten manuell an csv_hourly anhängen!
 
 
-# -------------------------
-# 3.5 spat.csv Workaround!
-# -------------------------
+## 4.5 spat.csv Workaround------------------------------------------------------
 
 csv_spat_hourly <- csv_hourly %>%
   left_join(
@@ -374,6 +385,7 @@ csv_spat_hourly_out_path <- file.path(
   "csv_spat_hourly_manual.csv"
 )
 
+
 csv_spat_hourly_out <- csv_spat_hourly %>%
   mutate(
     datetime = format(
@@ -383,19 +395,16 @@ csv_spat_hourly_out <- csv_spat_hourly %>%
     )
   )
 
+
 readr::write_csv(
   csv_spat_hourly_out,
   csv_spat_hourly_out_path
 )
 
 
+## 4.6 crop.all(): Pred-Raster für climodR vorbereiten--------------------------
 
-# ---------------------------------------------------
-# 3.6 crop.all(): Pred-Raster für climodR vorbereiten
-# ---------------------------------------------------
-
-
-### vorbereiten:  Predictor-Raster in climodR input/raster Ordnerstuktur kopieren (wird daraus geladen bei crop.all()!)
+# vorbereiten:  Predictor-Raster in climodR input/raster Ordnerstuktur kopieren
 raster_input_dir <- envrmt$path_raster
 raster_input_dir
 
@@ -413,9 +422,9 @@ predictor_files <- c(
   beb_250 = file.path(rootDir, "data", "processed", "predictors", "bebauungsdichte_250m.tif"),
   ndvi = file.path(rootDir, "data", "processed", "predictors", "ndvi_10m.tif")
 )
+# 'dist_lahn' wurde aus der Modellierung entfernt 
 
-
-# prüfen ob files existieren
+# prüfen ob Dateien existieren
 file.exists(predictor_files) # überall TRUE
 
 
@@ -430,9 +439,8 @@ file.copy(
 )
 
 
-
-### crop.all() erwartet im dep-Ordner eine Datei namens res_area.tif
-  # ref raster aus script 1 benutzen dafür!
+# crop.all() erwartet im dep-Ordner eine Datei namens res_area.tif
+# ref raster aus script 1 benutzen dafür!
 
 # pfad
 reference_raster_path <- file.path(
@@ -443,6 +451,7 @@ reference_raster_path <- file.path(
   "reference_raster_10m.tif"
 )
 
+
 if (!file.exists(reference_raster_path)) {
   stop("reference_raster_10m.tif nicht gefunden: ", reference_raster_path)
 }
@@ -452,12 +461,14 @@ if (!file.exists(reference_raster_path)) {
 res_area <- terra::rast(reference_raster_path)
 
 
-# Werte auf 1 setzen, NA bleibt NA (dadurch dient das Raster als räumliche Maske / Zielraster)
+# Werte auf 1 setzen, NA bleibt NA 
+# (dadurch dient das Raster als räumliche Maske / Zielraster)
 res_area <- terra::ifel(
   is.na(res_area),
   NA,
   1
 )
+
 
 # in gewünschtem ordner speicehrn!
 terra::writeRaster(
@@ -477,18 +488,12 @@ print(rast_stack)
 names(rast_stack)
 
 
+## 4.7 rfinal Ordner-Struktur für fin.csv() vorbereiten-------------------------
 
-####------------------------------------------------------------
-#### 3.7 rfinal Ordner-Struktur für fin.csv() vorbereiten
-####------------------------------------------------------------
-
-# crop.all() hat die Raster nach workflow/rworkflow geschrieben.
+# crop.all() hat die Raster nach workflow/rworkflow geschrieben
 # fin.csv() erwartet aber Raster in output/rfinal:
-#
 #   - ein DGM/Höhenraster mit "_dgm_" im Namen
 #   - pro Monat ein Predictor-Stack mit "_ind.tif" am Ende
-#
-# Deshalb bauen wir diese Struktur jetzt analog zum alten daily Script.
 
 
 rworkflow_dir <- file.path(
@@ -519,9 +524,10 @@ rworkflow_tifs <- list.files(
   full.names = TRUE
 )
 
+
 # check
 print(length(rworkflow_tifs)) # genau 10 preds wie beabsichtigt!
-print(basename(rworkflow_tifs)) # haben alle "predictorname_crop.tif" als name jetzt
+print(basename(rworkflow_tifs)) # haben alle "predictorname_crop.tif" als name 
 
 
 # höhenraster finden und speziell umbennen nach climodR syntax
@@ -561,26 +567,26 @@ static_predictor_files <- setdiff(
   dgm_file
 )
 
+
 static_stack <- terra::rast(
   static_predictor_files
 )
+
 
 static_names <- basename(static_predictor_files) %>%
   tools::file_path_sans_ext() %>%
   stringr::str_remove("_crop$")
 
+
 names(static_stack) <- static_names
 print(names(static_stack))
 
 
-
 # für jeden monat einen identische stack schreiben (weil statische preds)
-
 # Monate aus den hourly Daten nehmen
 year_months <- csv_spat_hourly %>%
   distinct(year, month) %>%
   arrange(year, month)
-
 print(year_months)
 
 
@@ -592,7 +598,8 @@ for (i in seq_len(nrow(year_months))) {
   
   out_file <- file.path(
     rfinal_dir,
-    sprintf("marburg_%04d%02d_ind.tif", yy, mm) # benötigtes namens-pattern von climodR !!
+    sprintf("marburg_%04d%02d_ind.tif", yy, mm) 
+    # benötigtes namens-pattern von climodR 
   )
   
   terra::writeRaster(
@@ -603,13 +610,12 @@ for (i in seq_len(nrow(year_months))) {
 }
 
 
-####--------------------
-#### 3.8 fin.csv hourly 
-####--------------------
+## 4.8 fin.csv hourly-----------------------------------------------------------
 
 # Ziel: Rasterwerte der Predictor an die stündlichen Stationsdaten hängen
 
-# csv_spat_hourly enthält: plot | datetime | date | year | month | day | doy | hour | Ta_200 | RH | x | y
+# csv_spat_hourly enthält: 
+# plot | datetime | date | year | month | day | doy | hour | Ta_200 | RH | x | y
   
 # rfinal enthält die ganzen pred stacks (monatlich) und die höhe übers DGM
 
@@ -628,12 +634,16 @@ names(csv_fin_hourly_try)
 dim(csv_fin_hourly_try)
 
 
-# ------------------------------------------------------------
-# 06c. Ergebnis aus fin.csv-Workaround übernehmen
-# ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 5. Ergebnis aus fin.csv-Workaround übernehmen
+# ------------------------------------------------------------------------------
+
 # fin.csv(method = "hourly") hat kein nutzbares Ergebnis geliefert!
-# Workaround mit method = "monthly" funktioniert aber: x = csv_spat_hourly bleibt stündlich!
-# method = "monthly" wird nur genutzt, damit fin.csv() die monatlichen _ind.tif Rasterstacks findet
+# Workaround mit method = "monthly" funktioniert, 
+# aber: x = csv_spat_hourly bleibt stündlich!
+
+# method = "monthly" wird nur genutzt,
+# damit fin.csv() die monatlichen Rasterstacks findet
 
 
 # auf originale variable kopieren
@@ -645,7 +655,7 @@ names(csv_fin_hourly)
 dim(csv_fin_hourly)
 
 
-# output directory 
+# Output-Ordner 
 final_hourly_path <- file.path(
   envrmt$path_tfinal,
   "final_hourly.csv"
