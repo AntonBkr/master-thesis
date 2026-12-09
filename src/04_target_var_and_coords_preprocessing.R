@@ -36,13 +36,14 @@ out_long_path <- file.path(out_dir, "station_weather_hourly_long.csv")
 out_summary_path <- file.path(out_dir, "target_preprocessing_summary_by_station.csv")
 
 
-# Untersuchungszeitraum: Mai bis August!!
+# Untersuchungszeitraum: Mai bis August
 study_start <- ymd_hms("2025-05-01 00:00:00", tz = "Europe/Berlin")
-study_end   <- ymd_hms("2025-09-01 00:00:00", tz = "Europe/Berlin") # study_end ist exklusiv: alles < 2025-09-01 bleibt drin
+study_end   <- ymd_hms("2025-09-01 00:00:00", tz = "Europe/Berlin") 
+# study_end ist exklusiv: alles < 2025-09-01 bleibt drin
 
 
 # ------------------------------------------------------------------------------
-# 3. Dateien finden
+# 2. Dateien finden
 # ------------------------------------------------------------------------------
 
 # Dateien mit "T_" auflisten, die in dem Ordner 'raw_dir' liegen (Temperatur)
@@ -65,7 +66,7 @@ cat("Luftfeuchte-Dateien gefunden:", length(rh_files), "\n")
 
 
 # ------------------------------------------------------------------------------
-# 4. Funktion: Stations-ID aus Dateinamen extrahieren
+# 3. Funktion: Stations-ID aus Dateinamen extrahieren
 # ------------------------------------------------------------------------------
 
 # Funktion, die Stations-IDs aus Dateinamen extrahiert
@@ -104,7 +105,7 @@ print(file_index)
 
 
 # ------------------------------------------------------------------------------
-# 5. Funktion: eine Sensor-Datei einlesen und stündlich aggregieren
+# 4. Funktion: eine Sensor-Datei einlesen und stündlich aggregieren
 # ------------------------------------------------------------------------------
 
 read_and_aggregate_sensor <- function(path, variable_name, study_start, study_end) {
@@ -164,7 +165,7 @@ read_and_aggregate_sensor <- function(path, variable_name, study_start, study_en
 
 
 # ------------------------------------------------------------------------------
-# 6. Funktion: eine Station verarbeiten
+# 5. Funktion: eine Station verarbeiten
 # ------------------------------------------------------------------------------
 
 process_station <- function(plot_id, temp_path, rh_path) {
@@ -218,7 +219,7 @@ process_station <- function(plot_id, temp_path, rh_path) {
 
 
 # ------------------------------------------------------------------------------
-# 7. Alle Stationen verarbeiten
+# 6. Alle Stationen verarbeiten
 # ------------------------------------------------------------------------------
 
 station_weather_hourly_long <- pmap_dfr(
@@ -231,7 +232,7 @@ print(station_weather_hourly_long)
 
 
 # ------------------------------------------------------------------------------
-# 8. Qualitätschecks
+# 7. Qualitätschecks
 # ------------------------------------------------------------------------------
 
 summary_by_station <- station_weather_hourly_long %>%
@@ -256,7 +257,7 @@ print(summary_by_station)
 
 
 # ------------------------------------------------------------------------------
-# 9. Gesamte Long-Table speichern
+# 8. Gesamte Long-Table speichern
 # ------------------------------------------------------------------------------
 
 write_csv(
@@ -272,10 +273,10 @@ write_csv(
 
 
 # ------------------------------------------------------------------------------
-# 10. Koordinaten Preprocessing
+# 9. Koordinaten Preprocessing
 # ------------------------------------------------------------------------------
 
-## 10.1 Pfade-------------------------------------------------------------------
+## 9.1 Pfade-------------------------------------------------------------------
 
 coord_path <- file.path(
   rootDir,
@@ -312,7 +313,7 @@ out_coord_path <- file.path(
 )
 
 
-## 10.2 Hilfsfunktion: Stationsnamen vereinheitlichen---------------------------
+## 9.2 Hilfsfunktion: Stationsnamen vereinheitlichen---------------------------
 
 normalize_plot_name <- function(x) {
   x %>%
@@ -333,7 +334,7 @@ normalize_plot_name <- function(x) {
 #Schloßpark           -> Schlosspark
 
 
-## 10.3 plot-Namen aus Zielvariablen-Tabelle laden------------------------------
+## 9.3 plot-Namen aus Zielvariablen-Tabelle laden------------------------------
 
 target <- read_csv(
   target_path,
@@ -349,7 +350,7 @@ target_plots <- target %>%
 print(target_plots)
 
 
-## 10.4 Stationsdokumentation aus Excel laden-----------------------------------
+## 9.4 Stationsdokumentation aus Excel laden-----------------------------------
 
 stations_raw <- read_excel(
   coord_path,
@@ -380,15 +381,13 @@ stations_doc <- stations_raw %>%
 
 print(stations_doc)
 
-### Wichtig: lat/lon sind noch WGS84-Koordinaten, also EPSG:4326
+# Wichtig: lat/lon sind noch WGS84-Koordinaten, also EPSG:4326
 
 
-# ------------------------------------------------------------
-# 5. Stationsnamen aus Excel an Messdaten-Namen anpassen
-# ------------------------------------------------------------
+## 9.5 Stationsnamen aus Excel an Messdaten-Namen anpassen----------------------
 
 # Links:  Name aus Excel nach normalize_plot_name()
-# Rechts: Name aus deiner Zielvariablen-Tabelle / Sensor-Dateien
+# Rechts: Name aus der Zielvariablen-Tabelle / Sensor-Dateien
 
 station_name_mapping <- tribble(
   ~plot_doc,              ~plot_sensor,
@@ -430,7 +429,7 @@ stations_doc_mapped <- stations_doc %>%
 print(stations_doc_mapped, n = 25)
 
 
-# 10.6 koords transformieren ins richtige EPSG (hoch und rechtswert!)-----------
+## 9.6 koords transformieren ins richtige EPSG (hoch und rechtswert!)-----------
 
 stations_sf <- st_as_sf(
   stations_doc_mapped,
