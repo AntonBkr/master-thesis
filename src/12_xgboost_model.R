@@ -1,9 +1,25 @@
-### ------------------------------------------------------------
-### 0. Setup laden & daten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 12_xgboost_model.R
+# Dynamisches XGBoost-Modell als Vergleich zum Random Forest
+# ------------------------------------------------------------------------------
+# Ziel:    XGBoost mit denselben Daten, Splits und Folds wie in 09 trainieren
+#          (LOSO-CV, 12 Parameterkombinationen), validieren und für eine
+#          Beispielstunde mit der RF-Karte vergleichen (Differenzkarte)
+# Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03),
+#          Ta_200_dynamic_tuned_2025-07-02_14-00-00.tif (aus 09)
+# Output:  xgb_model_dynamic.rds, dynamic_Ta_200_*_xgb.csv/.png,
+#          differenz_karte_rf_xgb.tif
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden & Daten einladen
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
-# pth festlegen
+# Pfad festlegen
 final_hourly_path <- file.path(
   rootDir,
   "climodR",
@@ -16,10 +32,9 @@ final_hourly_path <- file.path(
 final_hourly_clean <- readr::read_csv(final_hourly_path, show_col_types = FALSE)
 
 
-
-### ------------------------------------------------------------
-### 1. pre processing
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. Preprocessing und Berechnung von hourly_network_mean_Ta_200
+# ------------------------------------------------------------------------------
 
 # predictoren festlegen
 predictor_names <- c(
@@ -42,10 +57,9 @@ hourly_context <- final_hourly_clean %>%
 dim(hourly_context) # 2898 Zeilen, 3 Spalten
 
 
-
-### ------------------------------------------------------------
-### 2. Modell Datensatz zusammenbauen 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 2. Modelldatensatz zusammenbauen
+# ------------------------------------------------------------------------------
 
 # hourly_context (y) zurück an final_hourly_clean (x) joinen + pred spalten
 model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = "datetime" ) %>%
@@ -57,7 +71,7 @@ model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = 
     hourly_network_mean_Ta_200) %>%
   tidyr::drop_na()
 
-dim(model_data_dynamic) # 62114 14
+dim(model_data_dynamic) # 62114 13
 
 
 # hinzufügen des neuen pred in den stack
@@ -68,9 +82,9 @@ predictor_names_dynamic <- c(
 )
 
 
-### ------------------------------------------------------------
-### 3. XGBoost-Modell trainieren (dynamic)
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 3. Training/Test-Split, CV-Folds und XGBoost-Modell trainieren
+# ------------------------------------------------------------------------------
 
 # Training/Test-Split 
 set.seed(707)
@@ -110,7 +124,7 @@ ctrl <- caret::trainControl(
 xgb_grid <- expand.grid( # erzeugt alle möglichen Kombinationen der angegebenen Parameter Werte!!
   nrounds = c(50, 200, 500),  # wie viele Bäume nacheinander gebaut werden
   max_depth = c(6, 8),   # wie "tief" oder komplex ein einzelner Baum sein darf
-  eta = c(0.01, 0.3),    # die Lernrate: wie stark jeder neue Baum die Fehler der vorherigen korrigiert. 0,05 = vorsichtig/langsam
+  eta = c(0.01, 0.3),    # die Lernrate: wie stark jeder neue Baum die Fehler der vorherigen korrigiert. 0,01 = vorsichtig/langsam
   gamma = 0,
   colsample_bytree = 1,  # alle 10 Predictoren stehen bei jedem Baum zur Verfügung
   min_child_weight = 1,
@@ -153,10 +167,9 @@ print(xgb_model_dynamic)
 saveRDS(xgb_model_dynamic, file.path(envrmt$path_models, "xgb_model_dynamic.rds"))
 
 
-
-### -------------------------------------------------
-### 4. auf Testdaten vorhersagen & RMSE pro Station
-### -------------------------------------------------
+# ------------------------------------------------------------------------------
+# 4. Testdaten vorhersagen + RMSE pro Station
+# ------------------------------------------------------------------------------
 
 testingDat$pred_Ta_200 <- predict(
   xgb_model_dynamic,
@@ -177,7 +190,7 @@ station_validation_dynamic_tuned <- testingDat %>%
   ) %>%
   dplyr::arrange(dplyr::desc(RMSE))
 
-print(station_validation_dynamic_tuned) # GrossseelheimerStr = Sensorausfall ab Juli (n = 376 statt um die 500)
+print(station_validation_dynamic_tuned) # GrossseelheimerStr = Sensorausfall ab 20.07. (n = 376 statt ~578)
 # plot                        n  RMSE   MAE
 # 1 LiebigStr                 579  1.91 1.41 
 # 2 GrossseelheimerStr        376  1.77 1.32 
@@ -191,10 +204,9 @@ print(station_validation_dynamic_tuned) # GrossseelheimerStr = Sensorausfall ab 
 # 10 WehrdaerStr              579  1.12 0.812
 
 
-
-### ----------------------------------------------
-### 5. Plot: RMSE pro Station (dynamic-Modell tuned)
-### ----------------------------------------------
+# ------------------------------------------------------------------------------
+# 5. Plot: RMSE pro Station (XGBoost)
+# ------------------------------------------------------------------------------
 
 # Balkendiagramm bauen: eine Station pro Balken, sortiert nach RMSE
 station_rmse_dynamic_plot_tuned <- ggplot2::ggplot(
@@ -234,11 +246,11 @@ ggplot2::ggsave(
 )
 
 
-### -----------------------------
-### 6. Variable Importance
-### -----------------------------
+# ------------------------------------------------------------------------------
+# 6. Variable Importance
+# ------------------------------------------------------------------------------
 
-varimp_dynamic_xgb <- caret::varImp(xgb_model_dynamic)   # <- FIX: xgb_model_dynamic statt rf_model_dynamic_tuned!
+varimp_dynamic_xgb <- caret::varImp(xgb_model_dynamic)   
 print(varimp_dynamic_xgb)
 
 # prework für plotten
@@ -274,13 +286,12 @@ readr::write_csv(varimp_dynamic_df_xgb, file.path(envrmt$path_tables, "dynamic_T
 ggplot2::ggsave(file.path(envrmt$path_figures, "dynamic_Ta_200_variable_importance_xgb.png"), varimp_dynamic_plot_xgb, width = 8, height = 6, dpi = 300)
 
 
+# ------------------------------------------------------------------------------
+# 7. Observed vs. Predicted Plot (XGBoost)
+# ------------------------------------------------------------------------------
 
-### ------------------------------------------------------------
-### 7. Observed vs. Predicted Plot (dynamic-XGBoost-Modell)
-### ------------------------------------------------------------
-
-# testingDat$pred_Ta_200 war schon vorher korrekt mit xgb_model_dynamic neu berechnet -> Daten hier sind okay!
-obs_pred_dynamic_plot_xgb <- ggplot2::ggplot(       # <- FIX: Objektname jetzt _xgb statt _tuned
+# testingDat$pred_Ta_200 war schon vorher korrekt mit xgb_model_dynamic neu berechnet
+obs_pred_dynamic_plot_xgb <- ggplot2::ggplot(    
   testingDat,
   ggplot2::aes(x = Ta_200, y = pred_Ta_200)
 ) +
@@ -307,20 +318,20 @@ ggplot2::ggsave(
 )
 
 
+# ------------------------------------------------------------------------------
+# 8. Vergleich XGBoost und RF für eine Beispielstunde (02.07.2025, 14 Uhr)
+# ------------------------------------------------------------------------------
 
-### ------------------------------------------------------------
-### 8. Diagnose: Schneller Vergleichstest XGBoost vs. RF (eine Beispielstunde)
-### ------------------------------------------------------------
-# Nur ein Stichprobentest, KEIN vollständiger räumlicher Vergleich!
-# Ziel: abschätzen, ob sich der volle 2.898-Stunden-Loop fuer XGBoost lohnt
+# Stichprobe für eine Stunde, kein vollständiger räumlicher Vergleich
+# -> Ziel: abschätzen, ob sich der Loop über alle 2.898 Stunden lohnt
 
 # statischer Predictor-Stack laden 
 pred_stack <- terra::rast(file.path(envrmt$path_predictors_stack, "predictor_stack_10m.tif"))
 map_predictors_static <- pred_stack[[predictor_names]]
 
 
-# gewählte Testtunde: deine bekannte Hitzewellen-Stunde
-test_datetime <- as.POSIXct("2025-07-02 14:00:00", tz = "UTC") # utc wie auch in "finally_hour_clean.csv" 
+# Beispielstunde: Hitzestunde am 02.07.2025, 14 Uhr
+test_datetime <- as.POSIXct("2025-07-02 14:00:00", tz = "UTC") # Ortszeit (in der CSV nur als UTC gekennzeichnet)
 
 
 # Netzwerk-Mittel für genau diese Stunde holen
@@ -359,7 +370,7 @@ terra::plot(differenz_karte, main = "Differenz: XGBoost - RF (02.07., 14 Uhr)")
 
 # Ergebnis: Differenz -2,5 bis +3,2°C, im Mittel +1,05°C (XGBoost wärmer) bei ähnlicher Gesamt-RMSE (~3,4% Unterschied)
 # -> eher systematischer Versatz in dieser Extremstunde als räumliches Muster (RF mittelt Extremwerte stärker)
-# -> Entscheidung "voller Loop ja/nein" noch offen, siehe Merkzettel/Notizen
+
 
 terra::writeRaster(
   differenz_karte,
