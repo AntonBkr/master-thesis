@@ -1,14 +1,29 @@
-### ------------------------------------------------------------
-### 0. Setup laden & daten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 11_aoa_analysis.R
+# Korrelation mit dem Netzwerkmittel und Area of Applicability (AoA)
+# ------------------------------------------------------------------------------
+# Ziel:    Korrelation zwischen Ta_200 und stündlichem Netzwerkmittel prüfen;
+#          Area of Applicability (AoA) mit dem statischen Modell berechnen
+#          (Anteil und Fläche innerhalb/außerhalb)
+# Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03),
+#          rf_static_model_tuned_for_AOA.rds (aus 06)
+# Output:  aoa_static_AOA und aoa_static_DI (je .tif + .png)
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
 
-### ------------------------------------------------------------
-### 1. Korrelation zws. Ta_200 und hourly_network_mean_Ta_200 ! 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. Korrelation zwischen Ta_200 und hourly_network_mean_Ta_200
+# ------------------------------------------------------------------------------
 
-# > Untersucht die Gewichtigkeit von hourly_network_mean_Ta200 in Variable Importance (Korr. zws. Ta200 & network_mean!)
+# -> prüft, warum das Netzwerkmittel in der Variable Importance so dominiert
 
 # finalen datensatz einladen
 final_hourly_path <- file.path(
@@ -41,11 +56,11 @@ cor(model_data_dynamic$Ta_200, model_data_dynamic$hourly_network_mean_Ta_200)
     # > deswegen dominiert es so in var_imp !
 
 
-### ------------------------------------------------------------
-### 2. AOA berechnen! 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 2. Area of Applicability (AoA) berechnen
+# ------------------------------------------------------------------------------
 
-### daten einladen
+## 2.1 Modell und Prädiktoren-Stack einladen------------------------------------
 
 # STATIC modell laden
 static_model_path <- file.path(envrmt$path_models, "rf_static_model_tuned_for_AOA.rds")
@@ -57,7 +72,9 @@ pred_stack_path <- file.path(envrmt$path_predictors_stack, "predictor_stack_10m.
 pred_stack <- rast(pred_stack_path)
 plot(pred_stack)
 
-# aoa berechnen
+
+## 2.2 AoA berechnen------------------------------------------------------------
+
 aoa_final <- CAST::aoa(
   newdata = pred_stack,   
   model   = static_model)
@@ -74,7 +91,7 @@ terra::plot(aoa_final$DI)
 terra::plot(aoa_final$AOA)
 
 
-### flächenanteile von 0/1 der aoa berechnen
+## 2.3 Flächenanteile berechnen (innerhalb/außerhalb)---------------------------
 
 # Häufigkeiten der Klassen 0 und 1 zählen
 freq_tab <- terra::freq(aoa_final$AOA)
@@ -94,7 +111,8 @@ freq_tab
 # >  2.23 km² = 0
 
 
-# aoa pngs / tifs abspeichern
+## 2.4 AoA und DI abspeichern (TIF & PNG)---------------------------------------
+
 terra::writeRaster(aoa_final$AOA, file.path(envrmt$path_aoa, "aoa_static_AOA.tif"), overwrite = TRUE)
 terra::writeRaster(aoa_final$DI,  file.path(envrmt$path_aoa, "aoa_static_DI.tif"),  overwrite = TRUE)
 
@@ -109,6 +127,7 @@ png(file.path(envrmt$path_aoa, "aoa_static_DI.png"),
 terra::plot(aoa_final$DI, main = "Dissimilarity Index (statisches Modell)")
 dev.off()
 
-### Interpretation:
-  # die AOA Karte zeigt, wo meine Vorhersagen vertrauenswürdig sind, nämlich dort, wo die Landschaft (Höhe, Bebauung, Vegetation) 
-  # ähnlich zu einer meiner 22 Messstationen ist. Wo das nicht der Fall ist, rät das Modell eher statt zu wissen
+## Interpretation: 
+# Die AoA zeigt, wo das Modell anwendbar ist! Nämlich dort, wo die Prädiktoren 
+# (Höhe, Bebauung, Vegetation) den 22 Stationen ähneln. 
+# Außerhalb sind die Vorhersagen unsicher
