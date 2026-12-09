@@ -1,6 +1,24 @@
-### ----------------------------------------------------------------------
-### 0. Setup, Pakete & die 5 Karten einladen > viel mit KI hilfe geplottet
-### ----------------------------------------------------------------------
+# ==============================================================================
+# 14_druckabbildungen.R
+# Druckfertige Abbildungen für die Arbeit
+# ------------------------------------------------------------------------------
+# Ziel:    Karten und Diagramme in einheitlichem Stil und Druckgröße erstellen
+#          (Hitzeindikatoren, AoA, Differenzkarte, Modellgüte, Wichtigkeit, OOB)
+# Input:   5 Karten *_karte_tuned.tif (aus 10), aoa_static_AOA.tif (aus 11),
+#          differenz_karte_rf_xgb.tif (aus 12), CSVs aus 06 und 09,
+#          rf_dynamic_model_tuned.rds (aus 09), predictor_stack_10m.tif (03),
+#          station_coordinates_climodR.csv (aus 04)
+# Output:  abb_*.png/.pdf, *_druck.pdf, stationen_nummern.csv,
+#          darstellungsschwellen.csv, sessionInfo.txt
+# KI:      Abschnitte 10-12 von Claude (Anthropic) geschrieben, übrige
+#          Abbildungen mit KI-Hilfe [prüfen wir in Schritt 5]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden & die 5 Karten einladen
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
 karten_liste <- list(
@@ -47,9 +65,11 @@ ref    <- karten_liste[[1]]$raster
 quelle <- "Hintergrund: Esri World Imagery (Esri, Maxar, Earthstar Geographics)"
 
 
-### ------------------------------------------------------------
-### 1. Stationspunkte
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. Stationspunkte
+# ------------------------------------------------------------------------------
+
+# Koordinaten laden (aus 04)
 stationen <- read.csv(file.path(envrmt$path_processed_stations,
                                 "station_coordinates_climodR.csv"))
 stationen <- unique(stationen[, c("plot", "x", "y")])
@@ -68,9 +88,11 @@ stationen <- project(stationen, crs(ref))
 stationen_xy <- data.frame(crds(stationen), nr = stationen$nr)
 
 
-### ------------------------------------------------------------
-### 2. Hintergrund (einmal laden, dann aus Datei)
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 2. Hintergrund (Esri World Imagery)
+# ------------------------------------------------------------------------------
+
+# nur einmal herunterladen, danach aus der Datei lesen
 bg_datei <- file.path(envrmt$path_maps, "hintergrund_rgb.tif")
 
 if (!file.exists(bg_datei)) {
@@ -86,9 +108,11 @@ hell    <- grau * 0.5 + 255 * 0.5              # größerer Weißanteil = heller
 bg_hell <- c(hell, hell, hell)
 
 
-### ------------------------------------------------------------
-### 3. Einheitliches Theme
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 3. Einheitliches Theme
+# ------------------------------------------------------------------------------
+
+# gleiche Schriftgrößen, Legende und Ränder für alle Karten
 theme_karte <- function(base = 9) {
   theme_void(base_size = base) +
     theme(
@@ -110,9 +134,11 @@ theme_karte <- function(base = 9) {
 }
 
 
-### ------------------------------------------------------------
-### 4. Bausteine: Stationen, Maßstab, Nordpfeil
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 4. Bausteine: Stationen, Maßstab, Nordpfeil
+# ------------------------------------------------------------------------------
+
+# Stationen als schwarze Punkte mit weißem Rand
 stationen_ebene <- function(groesse = 1.2, legende = FALSE) {
   geom_spatvector(data = stationen, aes(shape = "Messstation"),
                   fill = "black", colour = "white", size = groesse, stroke = 0.4,
@@ -162,9 +188,6 @@ plot_karte <- function(k, bg, base = 9, deko = TRUE, titel = k$titel,
                        maxcell = 5e5) {
   r <- k$raster
   
-  ## unterste Klasse durchsichtig -> Hintergrund sichtbar
-  #if (!is.null(k$schwelle)) r[r < k$schwelle] <- NA
-  
   if (isTRUE(k$diskret)) {
     r <- as.factor(round(r))
     skala <- scale_fill_brewer(palette = "YlOrRd", name = k$legende,
@@ -199,12 +222,15 @@ plot_karte <- function(k, bg, base = 9, deko = TRUE, titel = k$titel,
 }
 
 
-### ------------------------------------------------------------
-### 6. Gesamtabbildung: 6 gleich große Karten (3 x 2)
-###    a) Gebiet           | b) Hitzetage   | c) Heiße Stunden
-###    d) Nachttemperatur  | e) Tropennächte | f) Index
-### ------------------------------------------------------------
-reihenfolge <- c(1, 3, 2, 4, 5)   # Tropennächte direkt vor dem Index & oben: Tag | unten: Nacht + Index
+# ------------------------------------------------------------------------------
+# 6. Gesamtabbildung: 6 gleich große Karten (3 x 2)
+# ------------------------------------------------------------------------------
+
+# a) Gebiet           | b) Hitzetage    | c) Heiße Stunden
+# d) Nachttemperatur  | e) Tropennächte | f) Index
+
+# Tropennächte direkt vor dem Index & oben: Tag | unten: Nacht + Index
+reihenfolge <- c(1, 3, 2, 4, 5)   
 
 baue_abbildung <- function(maxcell) {
   pa <- plot_gebiet(bg_farb, base = 9, maxcell = maxcell,
@@ -229,9 +255,9 @@ ggsave(file.path(envrmt$path_maps, "test_abbildung.pdf"), abb_test,
 
 
 
-### ============================================================
-### 7. Gesamtabbildung in voller Auflösung
-### ============================================================
+# ------------------------------------------------------------------------------
+# 7. Gesamtabbildung in voller Auflösung (flächige Variante)
+# ------------------------------------------------------------------------------
 
 abb <- baue_abbildung(maxcell = 1e8)
 ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren.pdf"),
@@ -239,7 +265,12 @@ ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren.pdf"),
 ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren.png"),
        abb, width = 16, height = 22, units = "cm", dpi = 600)
 
-### 8. Einzelkarten (je 1 Seite, z. B. für den Anhang)
+
+# ------------------------------------------------------------------------------
+# 8. Einzelkarten
+# ------------------------------------------------------------------------------
+
+# je 1 Seite pro Karte
 for (k in karten_liste) {
   p <- plot_karte(k, bg_hell, base = 10, maxcell = 1e8) +
     labs(caption = quelle)
@@ -248,9 +279,9 @@ for (k in karten_liste) {
 }
   
 
-### ================================================================================================================================================================
-### 8. AOA-Karte (gleicher Stil wie die 6er-Abbildung) braucht aus diesem Skript: ref, bg_hell, stationen_ebene, stationen_skala, theme_karte, deko_ebene
-### ================================================================================================================================================================
+# ------------------------------------------------------------------------------
+# 9. AoA-Karte (gleicher Stil wie die Gesamtabbildung)
+# ------------------------------------------------------------------------------
 
 aoa <- rast(file.path(envrmt$path_aoa, "aoa_static_AOA.tif"))
 aoa <- resample(aoa, ref, method = "near")      # exakt aufs Raster der Indexkarten
@@ -290,13 +321,12 @@ ggsave(file.path(envrmt$path_aoa, "abb_aoa_karte_v2.png"), p_aoa,
        width = 10.5, height = 14, units = "cm", dpi = 300)
   
 
+# ------------------------------------------------------------------------------
+# 10. Differenzkarte XGBoost - RF (02.07.2025, 14 Uhr)
+# ------------------------------------------------------------------------------
 
-### ============================================================
-### 8b. DIFFERENZKARTE XGBoost - RF (02.07.2025, 14 Uhr), gleicher Stil wie die AoA-Karte
-###     braucht aus diesem Skript: ref, bg_hell, stationen_ebene, stationen_skala, theme_karte, deko_ebenen, quelle
-###     Raster stammt aus Skript 12 (differenz_karte = xgb_karte - rf_karte)
-###     Code dieses Blocks von Claude (Anthropic) geschrieben
-### ============================================================
+# gleicher Stil wie die AoA-Karte, Raster aus 12
+# Code dieses Abschnitts von Claude (Anthropic) geschrieben
 
 differenz <- rast(file.path(envrmt$path_maps, "differenz_karte_rf_xgb.tif"))
 compareGeom(differenz, ref)   # TRUE = gleiches Raster wie die Indexkarten
@@ -338,13 +368,14 @@ ggsave(file.path(envrmt$path_maps, "abb_differenz_karte_v2.png"), p_diff,
        width = 10.5, height = 14, units = "cm", dpi = 300)
 
 
+# ------------------------------------------------------------------------------
+# 11. Diagramme zu Modellgüte und Variablenwichtigkeit
+# ------------------------------------------------------------------------------
 
-### ============================================================
-### 8c. DIAGRAMME KAPITEL 3.1 in Druckgröße (eine Schriftgröße für alle)
-###     Abb. Modellgüte:           a) RMSE pro Station (LOSO-CV)   b) beobachtet vs. vorhergesagt (Testdaten 80/20)
-###     Abb. Variablenwichtigkeit: a) dynamisches Modell (mtry = 6) b) statisches Modell (untereinander)
-###     Daten: CSVs aus Skript 06 und 09 (output/tables); Code dieses Blocks von Claude (Anthropic) geschrieben
-### ============================================================
+# Modellgüte: a) RMSE pro Station (LOSO-CV), b) beobachtet vs. vorhergesagt
+# Variablenwichtigkeit: a) dynamisches Modell (mtry = 6), b) statisches Modell
+# Daten: CSVs aus 06 und 09 (output/tables)
+# Code dieses Abschnitts von Claude (Anthropic) geschrieben
 
 komma <- function(x) format(x, decimal.mark = ",", trim = TRUE)   # Dezimalkomma auf den Achsen
 
@@ -429,7 +460,7 @@ abb_guete <- p_rmse + p_scatter + plot_layout(widths = c(1, 1.5))   # Streudiagr
 abb_wichtigkeit <- (p_vi_dyn / p_vi_stat) + plot_layout(axes = "collect")   # untereinander, x-Achse nur einmal
 
 
-## speichern (PNG für das Doc, PDF als Vektor-Version)
+## speichern (PNG für die Arbeit, PDF als Vektor-Version)
 ggsave(file.path(envrmt$path_figures, "abb_modellguete.png"), abb_guete,
        width = 16, height = 9, units = "cm", dpi = 600)
 ggsave(file.path(envrmt$path_figures, "abb_modellguete.pdf"), abb_guete,
@@ -440,13 +471,13 @@ ggsave(file.path(envrmt$path_figures, "abb_variablenwichtigkeit.pdf"), abb_wicht
        width = 16, height = 11, units = "cm", device = cairo_pdf)
 
 
+# ------------------------------------------------------------------------------
+# 12. Anhang: OOB-Fehler über die Anzahl der Bäume
+# ------------------------------------------------------------------------------
 
-### ============================================================
-### 8d. ANHANG: OOB-Fehler über die Anzahl der Bäume (getuntes dynamisches Modell)
-###     zeigt, dass 500 Bäume (Standardwert) ausreichen; kein Neutraining, nur das gespeicherte Modell aus Skript 09
-###     braucht aus Block 8c: komma(), theme_diagramm()
-###     Code dieses Blocks von Claude (Anthropic) geschrieben
-### ============================================================
+# zeigt, dass 500 Bäume (Standardwert) ausreichen; kein Neutraining, nutzt das
+# gespeicherte Modell aus 09 sowie komma() und theme_diagramm() 
+
 rf_tuned <- readRDS(file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
 oob <- data.frame(baeume = seq_along(rf_tuned$finalModel$mse),
                   rmse   = sqrt(rf_tuned$finalModel$mse))     # OOB-Fehler je Baumanzahl, Wurzel -> RMSE in °C
@@ -465,12 +496,12 @@ ggsave(file.path(envrmt$path_figures, "abb_anhang_ntree.pdf"), p_ntree,
        width = 16, height = 6, units = "cm", device = cairo_pdf)
 
 
+# ------------------------------------------------------------------------------
+# 13. Gesamtabbildung mit Darstellungsschwellen (Variante in der Arbeit)
+# ------------------------------------------------------------------------------
 
-### ============================================================
-### 9.  ALTERNATIVE: Variante "grau" (Werte unter Darstellungsschwelle durchsichtig)
-###     -> Graubild sichtbar, wie die frühere Abbildung
-###     -> falls flächige Variante genommen wird: diesen ganzen Block löschen
-### ============================================================
+# Werte unter der Schwelle werden durchsichtig, das graue Satellitenbild bleibt
+# dort sichtbar
 
 # Darstellungsschwellen (rein kartografisch, Werte darunter werden transparent)
 schwellen <- c(hitze_tage = 10, nacht_mean_temp = 15.5, heisse_stunden = 50,
@@ -522,10 +553,9 @@ ggsave(file.path(envrmt$path_maps, "abb_hitzeindikatoren_grau_v2.png"),
 karten_liste <- karten_liste_flaechig
 
 
-
-### =======================================================
-### alle in dem projekt genutzte Pakete & ihre Versionen
-### =======================================================
+# ------------------------------------------------------------------------------
+# 14. Paketversionen dokumentieren (sessionInfo)
+# ------------------------------------------------------------------------------
 
 # Paketversionen für Reproduzierbarkeit dokumentieren
 writeLines(capture.output(sessionInfo()), file.path(rootDir, "sessionInfo.txt"))
