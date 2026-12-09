@@ -1,9 +1,25 @@
-### ------------------------------------------------------------
-### 0. Setup laden & daten einladen
-### ------------------------------------------------------------
+# ==============================================================================
+# 09_dynamic_model_tuned.R
+# Dynamisches Random-Forest-Modell mit mtry-Tuning
+# ------------------------------------------------------------------------------
+# Ziel:    wie 07, aber mtry per LOSO-CV getunt (3-10, bestes: mtry = 6);
+#          zusätzlich LOSO-RMSE pro Station und Tag/Nacht-Vergleich mit dem
+#          Netzwerkmittel als Referenz; stündliche Karten vorhersagen
+# Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03)
+# Output:  rf_dynamic_model_tuned.rds, dynamic_Ta_200_*.csv/.png (u. a.
+#          mtry-Tuning, LOSO pro Station, Tag/Nacht-Vergleich),
+#          stündliche Karten Ta_200_dynamic_tuned_*.tif/.png
+# KI:      [füllen wir in Schritt 5 aus]
+# ==============================================================================
+
+
+# ------------------------------------------------------------------------------
+# 0. Setup laden & daten einladen
+# ------------------------------------------------------------------------------
+
 source("src/00_setup_master.R")
 
-# pth festlegen
+# Pfad der Finalen CSV-Datei festlegen zum einladen
 final_hourly_path <- file.path(
   rootDir,
   "climodR",
@@ -12,14 +28,13 @@ final_hourly_path <- file.path(
   "final_hourly_clean.csv"
 )
 
-# finale hourly.csv datei einlesne
+# finale hourly.csv datei einlesen
 final_hourly_clean <- readr::read_csv(final_hourly_path, show_col_types = FALSE)
 
 
-
-### ------------------------------------------------------------
-### 1. pre processing
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 1. Data Preprocessing und Berechnung von hourly_network_mean_Ta_200
+# ------------------------------------------------------------------------------
 
 # predictoren festlegen
 predictor_names <- c(
@@ -29,7 +44,8 @@ predictor_names <- c(
 )
 
 
-# hourly network (!) mean TA_200 berechnen als dynamische Variable!
+# hourly_network_mean TA_200 berechnen als dynamische Variable 
+# = stdl. Netzwerkmittel
 hourly_context <- final_hourly_clean %>%
   dplyr::group_by(datetime) %>%
   dplyr::summarise(
@@ -42,10 +58,9 @@ hourly_context <- final_hourly_clean %>%
 dim(hourly_context) # 2898 Zeilen, 3 Spalten
 
 
-
-### ------------------------------------------------------------
-### 2. Modell Datensatz zusammenbauen 
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 2. Modell Datensatz zusammenbauen 
+# ------------------------------------------------------------------------------
 
 # hourly_context (y) zurück an final_hourly_clean (x) joinen + pred spalten
 model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = "datetime" ) %>%
@@ -58,11 +73,10 @@ model_data_dynamic <- dplyr::left_join(final_hourly_clean, hourly_context, by = 
   tidyr::drop_na()
 
 
-
 dim(model_data_dynamic) # 62114 13
 
 
-# hinzufügen des neuen pred in den stack
+# hinzufügen des neuen Prädiktors in den stack
 predictor_names_dynamic <- c(
   "elevation", "slope", "aspect_cos", "aspect_sin",
   "beb_50", "beb_100", "beb_250",
@@ -70,10 +84,9 @@ predictor_names_dynamic <- c(
 )
 
 
-
-### ------------------------------------------------------------
-### 3. räumliche cv-folds (evtl mit punkt 2 zusammen in eine überschrift!) > analog zu script 6 > genauer informieren "was das macht"
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 3. Training/Test-Split und räumliche CV-Folds (wie in 06)
+# ------------------------------------------------------------------------------
 
 # Training/Test-Split 
 set.seed(707)
@@ -104,10 +117,9 @@ fold <- CAST::CreateSpacetimeFolds(
 )
 
 
-
-### -------------------------------------------------
-### 04. Random-Forest-Modell trainieren (dynamic)
-### -------------------------------------------------
+# ------------------------------------------------------------------------------
+# 4. Random-Forest-Modell trainieren (dynamic)
+# ------------------------------------------------------------------------------
 
 ctrl <- caret::trainControl( 
   method = "cv",
@@ -124,7 +136,7 @@ rf_model_dynamic_tuned_v2 <- caret::train(
   x = trainingDat[, predictor_names_dynamic],
   y = trainingDat$Ta_200,
   method = "rf",
-  tuneGrid = expand.grid(mtry = c(3, 4, 5, 6, 7, 8, 9, 10)), # kompletter bereich (10 predictoren)
+  tuneGrid = expand.grid(mtry = c(3, 4, 5, 6, 7, 8, 9, 10)), # 3 bis 10 getestet (max = 10 Prädiktoren)
   trControl = ctrl,
   metric = "RMSE",
   importance = TRUE
@@ -139,26 +151,24 @@ rf_model_dynamic_tuned <- rf_model_dynamic_tuned_v2 # umbennen für richtigkeit
 saveRDS(rf_model_dynamic_tuned, file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
 
 
-## Tuning-Ergebnisse abspeichern für anhang-tabelle (alle mtry-Werte, LOSO-CV) als Tabelle speichern -> Anhang
+# Tuning-Ergebnisse (alle mtry-Werte, LOSO-CV) als Tabelle speichern -> Anhang
 readr::write_csv(rf_model_dynamic_tuned$results,
                  file.path(envrmt$path_tables, "dynamic_Ta_200_mtry_tuning.csv"))
-
 
 #mtry RMSE      Rsquared   MAE      
 #3    2.174806  0.9312235  1.6117917
 #4    1.634518  0.9553395  1.2302995
 #5    1.384944  0.9650276  1.0488606
-#6    1.318686  0.9681255  0.9963572 <- bester mtry-Wert => "Wenn das Modell eine komplett unbekannte Station vorhersagen soll, liegt es im Schnitt um 1,32°C daneben."
+#6    1.318686  0.9681255  0.9963572 <- bester mtry-Wert 
 #7    1.326777  0.9685699  0.9970836
 #8    1.350861  0.9679775  1.0096907
 #9    1.384457  0.9669259  1.0289944
 #10   1.424259  0.9650436  1.0500713
 
 
-
-### -------------------------------------------------
-### 05. auf Testdaten vorhersagen & RMSE pro Station
-### -------------------------------------------------
+# ------------------------------------------------------------------------------
+# 5. auf Testdaten vorhersagen & RMSE pro Station
+# ------------------------------------------------------------------------------
 
 testingDat$pred_Ta_200 <- predict(
   rf_model_dynamic_tuned,
@@ -192,10 +202,9 @@ station_validation_dynamic_tuned <- testingDat %>%
 print(station_validation_dynamic_tuned) # GrossseelheimerStr = Sensorausfall ab Juli (n = 376 statt um die 500)
 
 
-
-### ----------------------------------------------------------------------
-### 06a. RMSE pro Station –> Test-Split (unbekannte Stunden, bekannte Station)
-### ----------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 6a. RMSE pro Station –> Test-Split (unbekannte Stunden, bekannte Station)
+# ------------------------------------------------------------------------------
 
 # Balkendiagramm bauen: eine Station pro Balken, sortiert nach RMSE
 station_rmse_dynamic_plot_tuned <- ggplot2::ggplot(
@@ -233,20 +242,22 @@ ggplot2::ggsave(
 )
 
 # Testverfahren aus den 20% zurückgehaltenen Stunden (80 20 split)
-# "wie viel Grad hat sich das Modell bei dieser Station im Schnitt geirrt, wenn es ihre unbekannten Stunden vorhersagen sollte"
+# "wie viel Grad hat sich das Modell bei dieser Station im Schnitt geirrt,
+# wenn es ihre unbekannten Stunden vorhersagen sollte"
 
 # 1,32°C (von Oben) = 1 Durchschnittswert, Test: unbekannte Orte
-# 0,49–1,94°C       = 22 Einzelwerte, Test: unbekannte Zeitpunkte an bekannten Orten
+# 0,49–1,94°C       = 22 Einzelwerte: unbekannte Zeitpunkte (bekannten Orte)
 
 
-### ----------------------------------------------------------------------
-### 06b. RMSE pro Station – LOSO-CV (Station komplett unbekannt)
-### ----------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 6b. RMSE pro Station – LOSO-CV (Station komplett unbekannt)
+# ------------------------------------------------------------------------------
 
-# falls das Modell nicht gerade im Speicher ist: gespeichertes Modell laden (statt neu trainieren!)
+# falls das Modell nicht gerade im Speicher ist: gespeichertes Modell laden
 rf_model_dynamic_tuned <- readRDS(file.path(envrmt$path_models, "rf_dynamic_model_tuned.rds"))
 
-# Sicherheitscheck: trainingDat muss exakt der Datensatz sein, mit dem das Modell trainiert wurde
+# Sicherheitscheck: trainingDat muss exakt der Datensatz sein,
+# mit dem das Modell trainiert wurde
 stopifnot(isTRUE(all.equal(trainingDat$Ta_200, rf_model_dynamic_tuned$trainingData$.outcome)))
 
 # LOSO-Vorhersagen (für das beste mtry) den Stationen zuordnen
@@ -259,7 +270,7 @@ station_validation_loso <- loso_pred %>%
     n    = dplyr::n(),
     RMSE = sqrt(mean((pred - obs)^2)),
     MAE  = mean(abs(pred - obs)),
-    bias = mean(pred - obs),        # > 0 = Modell überschätzt, < 0 = unterschätzt
+    bias = mean(pred - obs),    # > 0 = Modell überschätzt, < 0 = unterschätzt
     .groups = "drop"
   ) %>%
   dplyr::arrange(dplyr::desc(RMSE))
@@ -291,6 +302,7 @@ readr::write_csv(
   file.path(envrmt$path_tables, "dynamic_Ta_200_station_validation_loso.csv")
 )
 
+
 ggplot2::ggsave(
   filename = file.path(envrmt$path_figures, "dynamic_Ta_200_station_rmse_loso.png"),
   plot = station_rmse_loso_plot,
@@ -298,12 +310,13 @@ ggplot2::ggsave(
 )
 
 # LOSO: "wie viel Grad liegt das Modell an dieser Station daneben, wenn es die Station nie gesehen hat"
-# > 0,62 (ElisabethBlochmannPlatz) bis 2,41 °C (LiebigStr) > Datenausfall / Datenfehler an genau diesen Stationen!
+# > 0,62 (ElisabethBlochmannPlatz) bis 2,41 °C (LiebigStr)
 
 
-### ----------------------------------------------------------------------
-### 06c. LOSO nach Tageszeit + Vergleich mit Referenz (nur Netzwerkmittel)
-### ----------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 6c. LOSO nach Tageszeit + Vergleich mit Referenz (nur Netzwerkmittel)
+# ------------------------------------------------------------------------------
+
 # Referenz: an jeder Station einfach das stündliche Netzwerkmittel als "Vorhersage"
 #  -> Differenz zum RF = Mehrwert der räumlichen Predictoren
 # Berechnung wie bei caret: RMSE pro Station, dann Mittelwert über die 22 Stationen
@@ -346,21 +359,21 @@ readr::write_csv(
 )
 
 
-
-
-### -----------------------------
-### 07. Variable Importance
-### -----------------------------
+# ------------------------------------------------------------------------------
+# 7. Variable Importance
+# ------------------------------------------------------------------------------
 
 varimp_dynamic_tuned <- caret::varImp(rf_model_dynamic_tuned)
 
 print(varimp_dynamic_tuned)   # Tabelle: Predictor + Wichtigkeit (0-100 skaliert)
 
-# prework für plotten
+# Prework fürs plotten
 varimp_dynamic_df_tuned <- varimp_dynamic_tuned$importance
-varimp_dynamic_df_tuned$predictor <- rownames(varimp_dynamic_df_tuned)  # Predictor-Namen als eigene Spalte
 
-# plotten
+# Predictor-Namen als eigene Spalte
+varimp_dynamic_df_tuned$predictor <- rownames(varimp_dynamic_df_tuned)  
+
+# Plotten
 varimp_dynamic_plot_tuned <- ggplot2::ggplot(
   varimp_dynamic_df_tuned,
   ggplot2::aes(
@@ -380,15 +393,14 @@ varimp_dynamic_plot_tuned <- ggplot2::ggplot(
 
 print(varimp_dynamic_plot_tuned)
 
-# speichern
+# Abspeichern
 readr::write_csv(varimp_dynamic_df_tuned, file.path(envrmt$path_tables, "dynamic_Ta_200_variable_importance_tuned.csv"))
 ggplot2::ggsave(file.path(envrmt$path_figures, "dynamic_Ta_200_variable_importance_tuned.png"), varimp_dynamic_plot_tuned, width = 8, height = 6, dpi = 300)
 
 
-
-### ------------------------------------------------------------
-### 8. Observed vs. Predicted Plot (dynamic_tuned-Modell)
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 8. Observed vs. Predicted Plot (dynamic_tuned-Modell)
+# ------------------------------------------------------------------------------
 
 obs_pred_dynamic_plot_tuned <- ggplot2::ggplot(
   testingDat,
@@ -414,18 +426,21 @@ ggplot2::ggsave(
 )
 
 
-### ------------------------------------------------------------
-### 09. Funktion zum kreieren stündlicher maps
-### ------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 9. Funktion zum kreieren stündlicher maps
+# ------------------------------------------------------------------------------
 
+# Präd-Stack einladen
 pred_stack <- terra::rast(
   file.path(envrmt$path_predictors_stack, "predictor_stack_10m.tif")
 )
+
+# nur relevanten Prädiktoren
 map_predictors_static <- pred_stack[[predictor_names]]
 print(names(map_predictors_static))
 
 
-### wichtig! 
+# Funktion zum stündlichen Karten modellieren: 
 make_hourly_map <- function(current_datetime) {
   
   # 1. Netzwerk-Mittel fuer genau diese Stunde holen
@@ -478,10 +493,9 @@ make_hourly_map <- function(current_datetime) {
 }
 
 
-
-### ------------------------------------------------------------------------------------
-### 10. 3 bsp-karten (wärmste, kälteste, mittel) zum testen der funktion
-### ------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 10. 3 bsp-karten (wärmste, kälteste, mittel) zum testen der funktion
+# ------------------------------------------------------------------------------
 
 hourly_context_sortet <- hourly_context %>%
   dplyr::arrange(hourly_network_mean_Ta_200)
@@ -499,10 +513,9 @@ terra::plot(test_maps_tuned[[2]], main = paste("Wärmste Stunde (tuned):", warm_
 terra::plot(test_maps_tuned[[3]], main = paste("Mittlere Stunde (tuned):", median_hour))
 
 
-
-### ------------------------------------------------------------------------------------
-### 11. stündl. karten modellieren & abspeichern über gesamten Untersuchungszeitraum
-### ------------------------------------------------------------------------------------
+# ------------------------------------------------------------------------------
+# 11. stdl. Karten (gesamten Untersuchungszeitraum) modellieren
+# ------------------------------------------------------------------------------
 
 # alle stunden als vektor ausgeben
 unique_hours <- unique(hourly_context$datetime) 
@@ -511,17 +524,15 @@ unique_hours <- unique(hourly_context$datetime)
 # länge abspeichern (wie viele stunden gibt es im Untersuchungszeitraum)
 n_hours <- length(unique_hours) # = 2898 hours! 
 
+
 system.time({
 # loop 
 for (i in seq_along(unique_hours)) { # seq... erzeugt die stunden (indizes)
   
-  
   current_datetime <- unique_hours[i]
-  
   
   # Fortschritt anzeigen: "Verarbeite Stunde [i] von 2898"
   cat("Verarbeite Stunde", i, "von", n_hours, ":", as.character(current_datetime), "\n")
-  
   
   # tryCatch: falls diese EINE Stunde einen Fehler wirft, wird er abgefangen und die Schleife läuft trotzdem mit der nächsten Stunde weiter
   tryCatch({
@@ -531,5 +542,4 @@ for (i in seq_along(unique_hours)) { # seq... erzeugt die stunden (indizes)
   })
 }
 })
-
 
