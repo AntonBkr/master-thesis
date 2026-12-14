@@ -23,8 +23,8 @@ source("src/00_setup_master.R")
 # ------------------------------------------------------------------------------
 
 # Ordner
-dgm_folder <- "C:/Users/anton/OneDrive/Desktop/Master/masterarbeit/data/raw/dgm"
-output_folder <- "C:/Users/anton/OneDrive/Desktop/Master/masterarbeit/data/processed/predictors/dgm"
+dgm_folder <- file.path(rootDir, "data", "raw", "dgm")
+output_folder <- file.path(rootDir, "data", "processed", "predictors", "dgm")
 dir.create(output_folder, recursive = TRUE, showWarnings = FALSE)
 
 
