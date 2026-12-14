@@ -390,14 +390,14 @@ example_hours <- c(cool_hour, warm_hour, median_hour)
 example_hours
 
 
-# ausgewählten stunden per lapply an die funktion "make_hourly_map" übergeben!
+# ausgewählten stunden per lapply an die funktion "make_hourly_map" übergeben
 test_maps <- lapply(example_hours, make_hourly_map)
 
 
 # Plotten
 terra::plot(test_maps[[1]], main = paste("Kälteste Stunde:", cool_hour))
-terra::plot(test_maps[[2]], main = paste("Mittlere Stunde:", median_hour))
-terra::plot(test_maps[[3]], main = paste("Wärmste Stunde:", warm_hour))
+terra::plot(test_maps[[2]], main = paste("Wärmste Stunde:", warm_hour))
+terra::plot(test_maps[[3]], main = paste("Mittlere Stunde:", median_hour))
 
 
 # ------------------------------------------------------------------------------
