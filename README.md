@@ -21,7 +21,7 @@ Die Daten sind also notwendig, um die Skripte ohne Probleme durchlaufen lassen z
 
 ## Voraussetzungen
 Die Analyse erfolgte unter Zuhilfenahme der Programmiersprache R (Version 4.4.2). Alle benötigten Pakete werden über das "Setup-Skript" (00)
-geladen und deren Versionen in `sessionInfo.txt` gespeichert. Eine Außnahme machte das Paket climodr, welches manuell installiert werden muss.
+geladen und deren Versionen in `sessionInfo.txt` dokumentiert. Eine Ausnahme bildet das Paket climodr, welches manuell installiert werden muss,
 weil es nicht auf CRAN liegt. 
 
 ```r
@@ -33,4 +33,53 @@ Das Paket xgboost wird in einer älteren Version (1.7) benötigt, weil neuere ni
 ```r
 install.packages("xgboost", repos = "https://packagemanager.posit.co/cran/2025-05-15")
 ```
+
+<br>
+
+## Ausführung
+Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
+
+1. `masterarbeit.Rproj` in RStudio öffnen (damit Arbeitsordner gesetzt ist).
+2. Im Setup-Skript (00) in Zeile 32 die Variable `rootDir` auf den eigenen Pfad abändern.
+3. Das Setup-Skript (00) einmal ausführen, um alle benötigten Ordner und Pfade anzulegen.
+4. Die Rohdaten in jedem Fall in die passenden Unterordner von `data/raw/` legen (Ordnernamen zeigen, was wohin gehört).
+5. Die Skripte 01-14 **der Reihe nach** ausführen.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
