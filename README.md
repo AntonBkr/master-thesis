@@ -10,7 +10,7 @@ Die Lufttemperatur von 22 städtischen Sensoren (Mai bis August 2025) wird mit e
 des Sensornetzes kombiniert und mittels des Random-Forest-Verfahrens modelliert. Das Ergebnis sind stündliche 10-Meter-Temperaturkarten 
 für das Untersuchungsgebiet, aus denen fünf Hitzeindizes abgeleitet werden.
 
-
+<br>
 
 ## Inhalt des Repositorys
 
