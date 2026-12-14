@@ -30,7 +30,7 @@ Das Paket xgboost wird in einer älteren Version (1.7) benötigt, weil neuere ni
 install.packages("xgboost", repos = "https://packagemanager.posit.co/cran/2025-05-15")
 ```
 
-## Ausführung/Benutzung
+## Ausführung
 Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
 
 1. `masterarbeit.Rproj` in RStudio öffnen (damit der Arbeitsordner gesetzt ist).
@@ -67,13 +67,23 @@ Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
 masterarbeit/
 ├── src/              R-Skripte
 ├── data/raw/         Rohdaten (nicht im Repo)
-├── data/processed/   aufbereitete Daten (AoI, Ref-Raster, Prädiktoren)
+├── data/processed/   aufbereitete Daten (AoI, Referenzraster, Prädiktoren)
 ├── climodR/          Projektordner von climodr (Skript 05), darin der fertige Modelldatensatz
 ├── modelling/        trainierte Modelle, Vorhersagen und Validierung
 ├── output/           Karten, Abbildungen, Tabellen und GIFs 
 └── tmp/              temporäre Dateien
 ```
 
+
+## Datenquellen
+
+- Stationsdaten (22 Sensoren): Stadt Marburg
+- DGM1: HVBG
+- Hausumringe Hessen: HVBG
+- Sentinel-2 L2A: Copernicus/ESA
+- Imperviousness Density 2024: Copernicus HRL
+
+Für mehr Details bezüglich der Datenherkunft der einzelnen Datenquellen siehe Tabelle 2 der Arbeit.
 
 
 
