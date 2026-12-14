@@ -36,7 +36,7 @@ install.packages("xgboost", repos = "https://packagemanager.posit.co/cran/2025-0
 
 <br>
 
-## Ausführung
+## Ausführung/Benutzung
 Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
 
 1. `masterarbeit.Rproj` in RStudio öffnen (damit Arbeitsordner gesetzt ist).
@@ -45,10 +45,27 @@ Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
 4. Die Rohdaten in jedem Fall in die passenden Unterordner von `data/raw/` legen (Ordnernamen zeigen, was wohin gehört).
 5. Die Skripte 01-14 **der Reihe nach** ausführen.
 
+<br>
 
+## Übersicht der Skripte
 
-
-
+| Skript | Inhalt |
+|---|---|
+| `00_setup_master.R` | Pakete laden, Pfade und Ordner festlegen|
+| `01_prepare_aoi_and_reference_grid.R` | Referenzraster & Untersuchungsgebiet (AoI) erstellt |
+| `02_predictor_preprocessing.R` | Datenvorverarbeitung der Prädiktoren |
+| `03_predictor_stack_creation.R` | Prädiktor-Stack erstellen |
+| `04_target_var_and_coords_preprocessing.R` | Datenvorverarbeitung der Zielvariable |
+| `05_climodR_hourly_workflow.R` | Prädiktorenwerte an die stündlichen Stationsdaten anhängen |
+| `06_static_model.R` | Erstellung des ersten statischen Modells (Baseline) |
+| `07_dynamic_model.R` | Erstellung des ersten dynamischen Modells, mit Netzwerkmittel als zusätzlichen Prädiktor |
+| `08_climate_indices_maps.R` | Die 5 Klimaindex-Karten auf Basis des ersten dynamischen Modells erstellen |
+| `09_dynamic_model_tuned.R` | Das in 07 erstellte dynamische Modell wird über den Parameter mtry getunt (finales Modell) |
+| `10_climate_indices_maps_tuned.R` | Die 5 Klimaindex-Karten auf Basis des getunten dynamischen Modells (finale Karten der Arbeit) |
+| `11_aoa_analysis.R` | Berechnung des Dissimilarity Index (DI) und der AoA auf Basis des statischen Modells |
+| `12_xgboost_model.R` | Erstellung eines XGBoost-Modells zum Vergleich mit dem getunten RF-Modell |
+| `13_interaktive_karten.R` | Erstellung von interaktiven Karten |
+| `14_druckabbildungen.R` | Erstellung druckbarer Abbildung der Arbeit (richtige Farben, Kontraste und Transparenz) |
 
 
 
