@@ -22,7 +22,6 @@ source("src/00_setup_master.R")
 # ------------------------------------------------------------------------------
 
 predictor_dir <- "data/processed/predictors"
-beb_dir <- file.path(predictor_dir, "bebauungsdichte")
 
 out_dir <- "data/processed/predictors_stack"
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
@@ -43,9 +42,9 @@ pred_files <- c(
   aspect_cos   = file.path(predictor_dir, "aspect_cos.tif"),
   versiegelung = file.path(predictor_dir, "versiegelung.tif"),
   dist_lahn    = file.path(predictor_dir, "distanz_lahn.tif"), # wird nicht verwendet
-  beb_50       = file.path(beb_dir, "bebauungsdichte_50m.tif"),
-  beb_100      = file.path(beb_dir, "bebauungsdichte_100m.tif"),
-  beb_250      = file.path(beb_dir, "bebauungsdichte_250m.tif"),
+  beb_50       = file.path(predictor_dir, "bebauungsdichte_50m.tif"),
+  beb_100      = file.path(predictor_dir, "bebauungsdichte_100m.tif"),
+  beb_250      = file.path(predictor_dir, "bebauungsdichte_250m.tif"),
   ndvi         = file.path(predictor_dir, "ndvi_10m.tif")
 )
 
