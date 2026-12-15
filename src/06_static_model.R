@@ -2,13 +2,16 @@
 # 06_static_model.R
 # Statisches Random-Forest-Modell (RF)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    RF-Modell nur mit räumlichen Prädiktoren trainieren (LOSO-CV),
 #          validieren und als Karte vorhersagen; getuntes Modell für die AOA
 # Input:   final_hourly.csv (aus 05), predictor_stack_10m.tif (aus 03)
 # Output:  final_hourly_clean.csv, rf_static_model.rds,
 #          rf_static_model_tuned_for_AOA.rds, static_Ta_200_*.csv/.png,
 #          static_Ta_200_prediction_map.tif/.png
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

@@ -2,6 +2,9 @@
 # 09_dynamic_model_tuned.R
 # Dynamisches Random-Forest-Modell mit mtry-Tuning
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    wie 07, aber mtry per LOSO-CV getunt (3-10, bestes: mtry = 6);
 #          zusätzlich LOSO-RMSE pro Station und Tag/Nacht-Vergleich mit dem
 #          Netzwerkmittel als Referenz; stündliche Karten vorhersagen
@@ -9,7 +12,8 @@
 # Output:  rf_dynamic_model_tuned.rds, dynamic_Ta_200_*.csv/.png (u. a.
 #          mtry-Tuning, LOSO pro Station, Tag/Nacht-Vergleich),
 #          stündliche Karten Ta_200_dynamic_tuned_*.tif/.png
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben; mit Claude (Anthropic) überarbeitet,
+#          Abschnitte 6b und 6c von Claude geschrieben
 # ==============================================================================
 
 

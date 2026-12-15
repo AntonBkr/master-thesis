@@ -2,6 +2,9 @@
 # 14_druckabbildungen.R
 # Druckfertige Abbildungen für die Arbeit
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Karten und Diagramme in einheitlichem Stil und Druckgröße erstellen
 #          (Hitzeindikatoren, AoA, Differenzkarte, Modellgüte, Wichtigkeit, OOB)
 # Input:   5 Karten *_karte_tuned.tif (aus 10), aoa_static_AOA.tif (aus 11),
@@ -10,8 +13,8 @@
 #          station_coordinates_climodR.csv (aus 04)
 # Output:  abb_*.png/.pdf, *_druck.pdf, stationen_nummern.csv,
 #          darstellungsschwellen.csv, sessionInfo.txt
-# KI:      Abschnitte 10-12 von Claude (Anthropic) geschrieben, übrige
-#          Abbildungen mit KI-Hilfe [prüfen wir in Schritt 5]
+# KI:      Code weitgehend von Claude (Anthropic) geschrieben; selbst geprüft, 
+#          angepasst und ausgeführt
 # ==============================================================================
 
 

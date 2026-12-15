@@ -2,13 +2,16 @@
 # 11_aoa_analysis.R
 # Korrelation mit dem Netzwerkmittel und Area of Applicability (AoA)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Korrelation zwischen Ta_200 und stündlichem Netzwerkmittel prüfen;
 #          Area of Applicability (AoA) mit dem statischen Modell berechnen
 #          (Anteil und Fläche innerhalb/außerhalb)
 # Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03),
 #          rf_static_model_tuned_for_AOA.rds (aus 06)
 # Output:  aoa_static_AOA und aoa_static_DI (je .tif + .png)
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

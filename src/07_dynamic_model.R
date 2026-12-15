@@ -2,13 +2,16 @@
 # 07_dynamic_model.R
 # Dynamisches Random-Forest-Modell
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    RF-Modell mit räumlichen Prädiktoren + stündlichem Netzwerkmittel
 #          trainieren (LOSO-CV, mtry = 3), validieren und stündliche Karten
 #          vorhersagen
 # Input:   final_hourly_clean.csv (aus 06), predictor_stack_10m.tif (aus 03)
 # Output:  rf_dynamic_model.rds, dynamic_Ta_200_*.csv/.png,
 #          stündliche Karten Ta_200_dynamic_*.tif/.png
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

@@ -2,13 +2,16 @@
 # 05_climodR_hourly_workflow.R
 # climodR-Workflow (stündlich)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Stationsdaten mit climodR stündlich aufbereiten und die
 #          Prädiktorwerte an jede Station und Stunde anhängen
 # Input:   station_weather_hourly_long.csv, station_coordinates_climodR.csv
 #          (aus 04), Prädiktor-Raster (aus 02), Referenzraster (aus 01)
 # Output:  final_hourly.csv (climodR/output/tfinal) + Zwischendateien im
 #          climodR-Projektordner
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

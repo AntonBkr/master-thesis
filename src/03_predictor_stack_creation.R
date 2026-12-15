@@ -2,11 +2,14 @@
 # 03_predictor_stack_creation.R
 # Prädiktor-Stack erstellen 
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Alle Prädiktoren zu einem Stack zusammenführen und prüfen
 # Input:   Prädiktor-Raster aus Skript 02
 # Output:  predictor_stack_10m.tif, predictor_stack_10m_summary.csv,
 #          predictor_stack_10m_quicklook.png 
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

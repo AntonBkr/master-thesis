@@ -2,6 +2,9 @@
 # 13_interaktive_karten.R
 # Klimaindex-Karten mit Satellitenbild (statisch und interaktiv)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    die 5 Klimaindex-Karten des getunten Modells mit Satellitenbild
 #          darstellen: als PNG und als interaktive Leaflet-Karte mit
 #          Stationspunkten
@@ -9,7 +12,7 @@
 #          station_coordinates_climodR.csv (aus 04)
 # Output:  5 Karten *_hintergrund.png,
 #          klimakarten_interaktiv_stationpoints.html
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

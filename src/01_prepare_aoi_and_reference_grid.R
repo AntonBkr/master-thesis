@@ -2,12 +2,15 @@
 # 01_prepare_aoi_and_reference_grid.R
 # Untersuchungsgebiet (AoI), Referenzraster und DGM 
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    DGM-Mosaik aus Kacheln, AoI (Stationen + 500m-Puffer), 
 #          10-m-Referenz-Raster.
 # Input:   DGM-Kacheln, Stationsliste (Excel)
 # Output:  dgm1_marburg_mosaic_epsg25832.tif, study_area_marburg_500m.gpkg, 
 #          reference_raster_10m.tif
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

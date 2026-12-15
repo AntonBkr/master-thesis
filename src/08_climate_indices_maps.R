@@ -2,6 +2,9 @@
 # 08_climate_indices_maps.R
 # Klimaindex-Karten (dynamisches Modell)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Klimaindizes aus den stündlichen Karten berechnen und als Karten
 #          speichern: Hitzetage, Tropennächte, mittlere Nachttemperatur,
 #          heiße Stunden, Wärmebelastungsindex (nachts)
@@ -9,7 +12,7 @@
 #          station_coordinates_climodR.csv (aus 04)
 # Output:  hitze_tage_karte, tropen_naechte_karte, nacht_temp_karte,
 #          heisse_stunden_karte, waermebelastung_karte (je .tif + .png)
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

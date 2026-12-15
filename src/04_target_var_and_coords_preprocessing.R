@@ -2,6 +2,9 @@
 # 04_target_var_and_coords_preprocessing.R
 # Zielvariable und Stationskoordinaten vorbereiten
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Stationsdaten (Temperatur, Luftfeuchte) stündlich aggregieren und
 #          Stationskoordinaten für climodR aufbereiten
 # Input:   Sensor-CSVs (T_*, L_*) aus data/raw/target_temperature,
@@ -9,7 +12,7 @@
 # Output:  station_weather_hourly_long.csv, je Station *_hourly.csv,
 #          target_preprocessing_summary_by_station.csv,
 #          station_coordinates_climodR.csv
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

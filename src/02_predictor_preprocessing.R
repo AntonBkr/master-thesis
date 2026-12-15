@@ -2,11 +2,14 @@
 # 02_predictor_preprocessing.R
 # Preprocessing der Prädiktoren 
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    alle Prädiktoren auf das 10-m-Referenzraster bringen
 # Input:   Referenzraster, DGM-Mosaik, Versiegelungskacheln, Lahn-Geometrie,
 #          Hausumringe Hessen, Sentinel-2-Bänder B04/08
 # Output:  eine fertig verarbeitete .tif-Datei je Prädiktor 
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

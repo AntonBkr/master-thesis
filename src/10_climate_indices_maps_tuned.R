@@ -2,6 +2,9 @@
 # 10_climate_indices_maps_tuned.R
 # Klimaindex-Karten (getuntes dynamisches Modell)
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    wie 08, aber mit den Karten des getunten Modells (mtry = 6):
 #          Hitzetage, Tropennächte, mittlere Nachttemperatur, heiße Stunden,
 #          Wärmebelastungsindex (nachts); zusätzlich zwei GIFs
@@ -11,7 +14,7 @@
 #          waermebelastung_karte_tuned (je .tif + .png),
 #          marburg_ta200_animation.gif,
 #          marburg_ta200_hourly_autoscale_animation.gif
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

@@ -2,6 +2,9 @@
 # 12_xgboost_model.R
 # Dynamisches XGBoost-Modell als Vergleich zum Random Forest
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    XGBoost mit denselben Daten, Splits und Folds wie in 09 trainieren
 #          (LOSO-CV, 12 Parameterkombinationen), validieren und für eine
 #          Beispielstunde mit der RF-Karte vergleichen (Differenzkarte)
@@ -9,7 +12,7 @@
 #          Ta_200_dynamic_tuned_2025-07-02_14-00-00.tif (aus 09)
 # Output:  xgb_model_dynamic.rds, dynamic_Ta_200_*_xgb.csv/.png,
 #          differenz_karte_rf_xgb.tif
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 

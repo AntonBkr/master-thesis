@@ -2,10 +2,13 @@
 # 00_setup_master.R
 # Setup der Projektumgebung
 # ------------------------------------------------------------------------------
+# Autor:   Anton Becker
+# Version: 1.0
+# Datum:   15.12.2026
 # Ziel:    Pakete laden, Ordnerstruktur/Pfade anlegen 
 # Input:   -
 # Output:  Pfade, die die anderen Skripte nutzen (rootDir, envrmt)
-# KI:      [füllen wir in Schritt 5 aus]
+# KI:      Code selbst geschrieben, mit Claude (Anthropic) überarbeitet
 # ==============================================================================
 
 
