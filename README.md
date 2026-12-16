@@ -34,7 +34,7 @@ install.packages("xgboost", repos = "https://packagemanager.posit.co/cran/2025-0
 Um die Skripte auszuführen, müssen einige Arbeitsschritte eingehalten werden:
 
 1. `masterarbeit.Rproj` in RStudio öffnen (damit der Arbeitsordner gesetzt ist).
-2. Im Setup-Skript (00) in Zeile 32 die Variable `rootDir` auf den eigenen Pfad abändern.
+2. Im Setup-Skript (00) in Zeile 35 die Variable `rootDir` auf den eigenen Pfad abändern.
 3. Das Setup-Skript (00) einmal ausführen, um alle benötigten Ordner und Pfade anzulegen.
 4. Die Rohdaten in jedem Fall in die passenden Unterordner von `data/raw/` legen (Ordnernamen zeigen, was wohin gehört).
 5. Die Skripte 01-14 **der Reihe nach** ausführen.
